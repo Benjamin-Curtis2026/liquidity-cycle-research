@@ -7,9 +7,11 @@ the next build (local or GitHub Actions) picks them up.
 AUTHOR = "Benjamin Curtis"
 SITE_TITLE = "Liquidity Cycle Research"
 SITE_DESCRIPTION = (
-    "Federal Reserve liquidity, weekly trend structure, and the AI-infrastructure, "
-    "nuclear, and crypto trades. Rebuilt weekly from public data."
+    "Weekly research on Federal Reserve liquidity, interest rates, and the crypto and "
+    "AI-infrastructure trades, rebuilt every Monday from public data."
 )
+REPO = "Benjamin-Curtis2026/liquidity-cycle-research"
+SITE_URL = "https://benjamin-curtis2026.github.io/liquidity-cycle-research/"
 
 START_DATE = "2010-01-01"
 # Series that need a longer history than START_DATE (recession model covers three recessions)
@@ -51,6 +53,11 @@ FRED_SERIES = {
     "NFCI": "Chicago Fed National Financial Conditions Index",
     "DTWEXBGS": "Broad trade-weighted U.S. dollar index",
     "DCOILWTICO": "WTI crude oil spot price",
+    # Global central-bank balance sheets and exchange rates
+    "ECBASSETSW": "ECB total assets, millions of euros, weekly",
+    "JPNASSETS": "Bank of Japan total assets, 100 millions of yen, monthly",
+    "DEXUSEU": "U.S. dollars per euro",
+    "DEXJPUS": "Japanese yen per U.S. dollar",
     "CBBTCUSD": "Coinbase bitcoin price (fallback source)",
     "CBETHUSD": "Coinbase ether price (fallback source)",
 }
@@ -95,6 +102,17 @@ RISK_ASSETS = {
     "SMH": "Semis", "IGV": "Software", "URA": "Uranium", "TLT": "Long Treasuries", "GLD": "Gold",
 }
 REGIME_TEST_ASSETS = ["BTC-USD", "QQQ", "SMH"]
+PORTFOLIO_ASSETS = {"stocks": "SPY", "bonds": "AGG", "bitcoin": "BTC-USD"}
+EXPLORER_ASSETS = {**{t: n for t, n in {
+    "BTC-USD": "Bitcoin", "ETH-USD": "Ether", "SOL-USD": "Solana", "SPY": "S&P 500 (SPY)",
+    "QQQ": "Nasdaq-100 (QQQ)", "SMH": "Semiconductors (SMH)", "IGV": "Software (IGV)",
+    "URA": "Uranium and nuclear (URA)", "GLD": "Gold (GLD)", "TLT": "Long Treasuries (TLT)",
+    "NVDA": "Nvidia", "MSFT": "Microsoft", "TSM": "TSMC", "AVGO": "Broadcom", "CCJ": "Cameco",
+    "CEG": "Constellation Energy", "COHR": "Coherent", "LITE": "Lumentum", "PLTR": "Palantir",
+}.items()}}
+DCA_ASSETS = ["BTC-USD", "ETH-USD", "SPY", "QQQ"]
+# Longer daily histories used only by the seasonality study
+LONG_HISTORY = {"SPY": "1993-01-01", "QQQ": "1999-03-01"}
 LEAD_LAG_ASSETS = ["BTC-USD", "QQQ", "SPY", "SMH"]
 
 # ---------------------------------------------------------------------------
@@ -128,6 +146,27 @@ INFLATION_TARGET = 2.0
 RECESSION_PROBIT = (-0.5333, -0.6330)
 CONDITIONS_LOOKBACK_YEARS = 5
 
+# Bitcoin in a portfolio
+BTC_WEIGHTS = (0.0, 0.01, 0.025, 0.05, 0.10)
+REBALANCE = {"Monthly": 4, "Quarterly": 13, "Annually": 52, "Never": 0}
+
+# Bitcoin halvings (block-reward cuts); the 2012 halving predates the price data used here
+HALVINGS = ["2012-11-28", "2016-07-09", "2020-05-11", "2024-04-20"]
+NEXT_HALVING_ESTIMATE = "2028-04-15"
+
+# Hyperscaler capital spending from SEC XBRL company facts
+SEC_COMPANIES = {
+    "Microsoft": "0000789019", "Alphabet": "0001652044", "Amazon": "0001018724",
+    "Meta": "0001326801", "Oracle": "0001341439",
+}
+SEC_CAPEX_CONCEPTS = [
+    "PaymentsToAcquirePropertyPlantAndEquipment",
+    "PaymentsToAcquireProductiveAssets",
+    "PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets",
+]
+SEC_OCF_CONCEPT = "NetCashProvidedByUsedInOperatingActivities"
+SEC_USER_AGENT = "Liquidity Cycle Research (github.com/Benjamin-Curtis2026/liquidity-cycle-research)"
+
 LEVEL_CONFLUENCE_TOL = 0.025         # levels within 2.5% of each other are "confluent"
 VOLUME_PROFILE_DAYS = 730            # calendar-day lookback for the volume profile
 FIB_LOOKBACK_WEEKS = 104
@@ -135,7 +174,7 @@ FIB_LOOKBACK_WEEKS = 104
 
 def all_tickers():
     tickers = (list(CORE_ASSETS) + [BENCHMARK] + FOMC_TICKERS + list(THEME_ETFS.values())
-               + list(RISK_ASSETS))
+               + list(RISK_ASSETS) + list(PORTFOLIO_ASSETS.values()) + list(EXPLORER_ASSETS))
     for members in THEMES.values():
         tickers += members
     seen, ordered = set(), []

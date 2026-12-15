@@ -12,7 +12,7 @@ from src import config, technicals as tech
 
 LISTINGS = {"BTC-USD": "2014-09-17", "ETH-USD": "2017-11-09", "SOL-USD": "2020-04-10",
             "OKLO": "2024-05-10", "SMR": "2022-05-03", "CEG": "2022-02-02", "PLTR": "2020-09-30"}
-END = "2026-09-25"
+END = (pd.Timestamp.now().normalize() - pd.Timedelta(days=3)).strftime("%Y-%m-%d")
 
 
 def _gbm(index, seed, drift=0.10, vol=0.30, periods=252):
@@ -75,7 +75,27 @@ def synthetic_fred() -> dict:
         "NFCI": pd.Series(rng.normal(-0.4, 0.2, len(week_fri)), index=week_fri),
         "DTWEXBGS": pd.Series(110 + np.cumsum(rng.normal(0, 0.2, len(day))), index=day),
         "DCOILWTICO": pd.Series(np.clip(70 + np.cumsum(rng.normal(0, 1, len(day))), 20, 140), index=day),
+        "ECBASSETSW": pd.Series(2_500_000 * np.exp(np.cumsum(rng.normal(0.002, 0.008, len(week_fri)))), index=week_fri),
+        "JPNASSETS": pd.Series(2_000_000 * np.exp(np.cumsum(rng.normal(0.006, 0.01, len(month)))), index=month),
+        "DEXUSEU": pd.Series(np.clip(1.15 + np.cumsum(rng.normal(0, 0.004, len(day))), 0.9, 1.5), index=day),
+        "DEXJPUS": pd.Series(np.clip(110 + np.cumsum(rng.normal(0, 0.5, len(day))), 75, 160), index=day),
     }
+
+
+def synthetic_sec_facts(cik, concept):
+    """10-Q year-to-date facts and 10-K annual facts, fiscal year = calendar year."""
+    rng = np.random.default_rng(int(cik) % 1000)
+    facts, level = [], 3e9
+    for y in range(2014, pd.Timestamp.now().year + 1):
+        ytd = 0.0
+        for q, end in enumerate(("03-31", "06-30", "09-30", "12-31"), start=1):
+            if pd.Timestamp(f"{y}-{end}") > pd.Timestamp.now() - pd.Timedelta(days=45):
+                break
+            level *= 1 + rng.normal(0.04, 0.03)
+            ytd += level * (3 if "Operating" in concept else 1)
+            facts.append({"start": f"{y}-01-01", "end": f"{y}-{end}", "val": ytd, "form": "10-K" if q == 4 else "10-Q",
+                          "filed": f"{y + (1 if q == 4 else 0)}-{'02' if q == 4 else str(q * 3 + 1).zfill(2)}-15"})
+    return facts if concept != "PaymentsToAcquireProductiveAssets" else None
 
 
 TODAY = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
@@ -184,9 +204,36 @@ def test_level_map_has_confluence_column():
     assert (lv["confluence"] >= 0).all()
 
 
+def test_capex_quarterly_from_ytd():
+    from src import capex
+    facts = synthetic_sec_facts("0000789019", "PaymentsToAcquirePropertyPlantAndEquipment")
+    q = capex.quarterly(facts)
+    ytd = {f["end"]: f["val"] for f in facts}
+    assert abs(q[pd.Timestamp("2020-06-30")] - (ytd["2020-06-30"] - ytd["2020-03-31"])) < 1
+    assert abs(q[pd.Timestamp("2020-03-31")] - ytd["2020-03-31"]) < 1
+
+
+def test_portfolio_simulation_rebalances():
+    from src import portfolio
+    idx = pd.date_range("2020-01-03", periods=104, freq="W-FRI")
+    rets = pd.DataFrame({"stocks": 0.01, "bonds": 0.0, "bitcoin": 0.05}, index=idx)
+    never = portfolio.simulate(rets, portfolio.mix(0.05), 0)
+    quarterly = portfolio.simulate(rets, portfolio.mix(0.05), 13)
+    assert never.iloc[-1] > quarterly.iloc[-1]  # without rebalancing the fast-growing sleeve takes over
+    assert abs(quarterly.iloc[12] - quarterly.iloc[0]) > 0 and abs(quarterly.iloc[13] - quarterly.iloc[0]) < 1e-12
+
+
+def test_halving_paths_index_to_100():
+    from src import cycles
+    close = synthetic_prices(["BTC-USD"])["BTC-USD"]["Close"]
+    p = cycles.paths(close)
+    assert "2016 halving" in p and abs(p["2016 halving"].loc[0] - 100) < 1e-6
+    assert not cycles.cycle_table(close).empty
+
+
 def test_full_build(tmp_path, monkeypatch):
     import run_all
-    from src import data
+    from src import capex, data, snapshot
 
     from src import expectations as ex
 
@@ -198,20 +245,23 @@ def test_full_build(tmp_path, monkeypatch):
     monkeypatch.setattr(se, "crypto_fear_greed", synthetic_crypto_fng)
     monkeypatch.setattr(data, "load_fred", lambda ids: synthetic_fred())
     monkeypatch.setattr(data, "load_prices", lambda tickers: synthetic_prices(tickers))
+    monkeypatch.setattr(data, "load_long_history",
+                        lambda: {"SPY": synthetic_prices(["SPY"])["SPY"].reindex(pd.date_range("1993-01-29", END, freq="B")).bfill()})
+    monkeypatch.setattr(capex, "_fetch", synthetic_sec_facts)
+    monkeypatch.setattr(snapshot, "HISTORY", tmp_path / "history" / "weekly.csv")
     monkeypatch.setattr(run_all, "OUT", tmp_path / "site")
-    monkeypatch.setattr(run_all, "ASSETS", tmp_path / "site" / "assets")
     monkeypatch.setattr(run_all, "TABLES", tmp_path / "site" / "data")
+    monkeypatch.setenv("STRICT_BUILD", "1")
     run_all.main()
     out = tmp_path / "site"
-    assert (out / "index.html").exists()
-    for key, *_ in run_all.REPORTS:
+    assert (out / "index.html").exists() and (out / "tools.html").exists() and (out / "about.html").exists()
+    for _, key, *_ in run_all.BUILDERS:
         page = (out / "research" / f"{key}.html").read_text()
-        assert "<!-- RESULTS -->" not in page and "<!-- KEY_FINDINGS -->" not in page
-    assert len(list((out / "assets").glob("*.png"))) >= 18
+        assert 'class="verdict"' in page and "Data unavailable" not in page, key
+    assert (out / "data" / "assets" / "BTC-USD.json").exists() and (out / "data" / "portfolio.json").exists()
+    assert (tmp_path / "history" / "weekly.csv").exists()
     index = (out / "index.html").read_text()
-    assert "Rate expectations" in index and "Financial conditions" in index and "Sentiment" in index
-    fg = (out / "research" / "fear-and-greed.html").read_text()
-    assert "Dollar-cost averaging" in fg and "Entries into fear" in fg
+    assert "This week" in index and 'role="tablist"' in index and "What changed" in index
 
 
 if __name__ == "__main__":

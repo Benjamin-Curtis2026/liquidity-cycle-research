@@ -1,15 +1,3 @@
-# Buying retracements to the 50, 100, and 200-week averages
-
-<!-- REPO_ONLY -->
-> This file holds the method and narrative. Results, charts, and tables are generated weekly and published on the project site.
-<!-- /REPO_ONLY -->
-
-**Question.** When an asset in an established uptrend pulls back to a major weekly moving average, are the returns that follow better than those from a randomly chosen week?
-
-## Key findings (current build)
-
-<!-- KEY_FINDINGS -->
-
 ## Background
 
 The 50, 100, and 200-week simple moving averages are widely watched reference levels. Bitcoin's 200-week average in particular has marked or sat near the lows of several cycles, and many investors treat a retest of a long-term average after a strong advance as an entry point. If enough participants place bids at the same levels, those levels can become self-reinforcing pools of liquidity. If they do not, a touch of the average is just another week.
@@ -45,10 +33,6 @@ The level map for each asset collects the price levels that discretionary trader
 
 Each level's confluence count is the number of other levels within 2.5% of it. A support at which an average, a Fibonacci level, and a volume node coincide is the kind of "major liquidity level" this study is designed to find.
 
-## Results
-
-<!-- RESULTS -->
-
 ## Limitations
 
 - **Small samples.** A 200-week average needs four years of data before it exists; for Bitcoin that leaves a handful of tests. Averages on fewer than five events are shown but should not be relied on.
@@ -57,6 +41,10 @@ Each level's confluence count is the number of other levels within 2.5% of it. A
 - **Selection.** The assets studied are prominent today partly because they went up. Results do not generalize to assets that failed.
 - **Parameter sensitivity.** The 3% band, 10% extension, 26-week lookback, and 13-week cooldown are reasonable but untuned choices. A robustness grid is a planned extension.
 
+
+## How the verdict is set
+
+**Supported** if more than half of the asset-average pairs beat their baseline and at least one pair with five or more events is significant after a Bonferroni correction. **Mixed** if more than half beat the baseline, or any pair clears p < 0.05 on its own. **Not supported** otherwise.
 
 ## References
 

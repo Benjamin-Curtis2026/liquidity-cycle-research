@@ -1,15 +1,3 @@
-# Rate expectations, policy rules, and recession risk
-
-<!-- REPO_ONLY -->
-> This file holds the method and narrative. Results, charts, and tables are generated weekly and published on the project site.
-<!-- /REPO_ONLY -->
-
-**Question.** What path for the federal funds rate are markets pricing, how does current policy compare with standard policy rules, and what do the yield curve and the labor market say about recession risk?
-
-## Key findings (current build)
-
-<!-- KEY_FINDINGS -->
-
 ## Prediction markets as a rate forecast
 
 Kalshi, a CFTC-regulated exchange, lists contracts that pay $1 if the upper bound of the federal funds target range is above a given level after a given FOMC meeting. A ladder of these contracts at 25 basis-point steps is a market-priced survival function, P(rate ≥ level), for each meeting. Differencing adjacent rungs gives the full probability distribution of the post-meeting rate, from which the study reports the expected rate, the most likely outcome, and the 10th to 90th percentile range for every listed meeting.
@@ -45,10 +33,6 @@ where π is inflation and r\* the neutral real rate. The study computes three va
 | Kalshi public API | KXFED rate contracts for each upcoming FOMC meeting |
 | Polymarket public API | "Fed decision" market for the next meeting |
 | FRED | PCEPILFE, CPIAUCSL, CPILFESL, UNRATE, PAYEMS, SAHMREALTIME, GDPC1, GDPPOT, T10Y3M, T10YIE, T5YIFR, USREC, DFEDTARU, DFEDTARL |
-
-## Results
-
-<!-- RESULTS -->
 
 ## Limitations
 

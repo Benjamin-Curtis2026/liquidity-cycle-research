@@ -1,15 +1,3 @@
-# The AI infrastructure trade
-
-<!-- REPO_ONLY -->
-> This file holds the method and narrative. Results, charts, and tables are generated weekly and published on the project site.
-<!-- /REPO_ONLY -->
-
-**Question.** Artificial-intelligence capital spending flows through a physical stack: chips, the optical links between them, the power that runs them, and the software that monetizes them. How do those segments compare on trend, momentum, market sensitivity, and sensitivity to Fed liquidity, and which are leading or lagging now?
-
-## Key findings (current build)
-
-<!-- KEY_FINDINGS -->
-
 ## The stack
 
 | Segment | Role in the build-out | Basket members |
@@ -34,13 +22,8 @@ Each basket is equal-weighted and rebalanced weekly. A stock enters when its pri
 
 Sector ETFs (SMH, IGV, URA) are shown alongside as a cross-check, since their holdings are set by index rules rather than chosen today.
 
-## Results
-
-<!-- RESULTS -->
-
 ## Limitations
 
 - **Hindsight in membership.** The baskets list companies that are associated with these themes in 2026. Many were small or unrelated to AI five years ago, and companies that failed are absent. Historical basket returns therefore overstate what an investor could have captured in real time; the trend and relative-strength readings for recent periods are more informative than long-run returns.
 - **Equal weighting** gives small, volatile names (AAOI, OKLO, SMR) the same weight as the largest companies.
 - **No fundamentals.** Valuation, earnings revisions, and capital-spending guidance drive these stocks and are not modeled here. Adding hyperscaler capex and forward EV/sales is a planned extension.
-

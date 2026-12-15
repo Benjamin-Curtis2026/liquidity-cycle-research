@@ -1,15 +1,3 @@
-# Net liquidity and risk assets
-
-<!-- REPO_ONLY -->
-> This file holds the method and narrative. Results, charts, and tables are generated weekly and published on the project site.
-<!-- /REPO_ONLY -->
-
-**Question.** Do changes in the Federal Reserve's net liquidity lead returns in Bitcoin and the Nasdaq-100, and if so, at what horizon?
-
-## Key findings (current build)
-
-<!-- KEY_FINDINGS -->
-
 ## Background
 
 Market participants often track a "net liquidity" measure built from the Fed's weekly balance sheet:
@@ -40,10 +28,6 @@ All series are converted to billions of dollars. Balance-sheet data reference We
 
 Non-overlapping blocks matter. Overlapping rolling returns share most of their data, which inflates apparent significance; sampling every four weeks keeps the standard p-value roughly valid.
 
-## Results
-
-<!-- RESULTS -->
-
 ## Limitations
 
 - **Correlation is not causation.** Liquidity and risk assets respond jointly to growth, inflation, and policy news. A positive correlation is consistent with a liquidity channel but does not establish one.
@@ -51,6 +35,10 @@ Non-overlapping blocks matter. Overlapping rolling returns share most of their d
 - **Regime dependence.** The sample is dominated by two episodes, 2020–21 QE and 2022–24 QT, and the ON RRP balance has since been largely drained, so the composition of the measure has changed.
 - **Global liquidity is excluded.** ECB, BoJ, and PBoC balance sheets, and the dollar, plausibly matter for Bitcoin. Adding them is a natural extension.
 
+
+## How the verdict is set
+
+**Supported** if a positive correlation at a lead of four weeks or more survives the Bonferroni threshold. **Mixed** if some correlation clears p < 0.05 on its own but none survives the correction. **Not supported** otherwise. The verdict is recomputed every week.
 
 ## References
 

@@ -1,15 +1,3 @@
-# Cross-asset risk and financial conditions
-
-<!-- REPO_ONLY -->
-> This file holds the method and narrative. Results, charts, and tables are generated weekly and published on the project site.
-<!-- /REPO_ONLY -->
-
-**Question.** How tight are financial conditions, how much risk is each asset carrying, and are the relationships between crypto, equities, bonds, and gold stable enough to diversify across?
-
-## Key findings (current build)
-
-<!-- KEY_FINDINGS -->
-
 ## Why it matters
 
 Liquidity and policy affect asset prices through financial conditions: the cost of credit, the price of volatility insurance, and the value of the dollar. Credit spreads and implied volatility tend to widen before and during drawdowns in risk assets, and the Chicago Fed's National Financial Conditions Index summarizes more than 100 money-market, debt, equity, and banking indicators in a single reading.
@@ -21,10 +9,6 @@ Correlations matter for portfolio construction. For two decades before 2022, Tre
 - **Financial conditions.** For the VIX, high-yield and investment-grade credit spreads, the NFCI, the broad dollar index, WTI crude, and the 10-year minus 2-year spread: the latest reading, its 13-week change, and its percentile and z-score within the last five years, or within the full history available if shorter. The ICE BofA credit-spread series on FRED currently cover roughly the last three years, and the table reports the window used for each indicator.
 - **Risk table.** For each asset, 13 and 52-week returns, realized volatility annualized from weekly returns, the three-year Sharpe ratio in excess of T-bills, the current drawdown from its high, and the worst drawdown of the last three years.
 - **Correlations.** A matrix of weekly log-return correlations over the last two years, plus rolling 26-week correlations for Bitcoin against the Nasdaq-100, Bitcoin against gold, and the S&P 500 against long Treasuries.
-
-## Results
-
-<!-- RESULTS -->
 
 ## Limitations
 

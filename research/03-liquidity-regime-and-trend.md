@@ -1,15 +1,3 @@
-# Liquidity regime and trend: a rules-based test
-
-<!-- REPO_ONLY -->
-> This file holds the method and narrative. Results, charts, and tables are generated weekly and published on the project site.
-<!-- /REPO_ONLY -->
-
-**Question.** Does holding Bitcoin, the Nasdaq-100, or semiconductors only when Fed liquidity is expanding, the trend is up, or both, improve risk-adjusted returns relative to buy-and-hold after costs?
-
-## Key findings (current build)
-
-<!-- KEY_FINDINGS -->
-
 ## Rules
 
 All rules are evaluated at the Friday weekly close and applied to the following week's return.
@@ -29,10 +17,6 @@ Compound annual growth rate, annualized volatility, Sharpe ratio (excess return 
 
 A separate table compares the asset's average weekly return in the week after an expanding reading with the week after a contracting reading, using Welch's t-test. Weekly returns do not overlap, so the test's assumptions are closer to satisfied than they would be for multi-week windows.
 
-## Results
-
-<!-- RESULTS -->
-
 ## Limitations
 
 - **In-sample design.** The 13-week and 50-week windows were chosen before testing but were not validated out of sample. A walk-forward test that re-selects parameters on past data only is the right next step.
@@ -40,6 +24,10 @@ A separate table compares the asset's average weekly return in the week after an
 - **Taxes and slippage.** Switching realizes gains; a taxable investor's results would differ from the pre-tax figures shown.
 - **One liquidity definition.** The regime uses U.S. net liquidity only.
 
+
+## How the verdict is set
+
+**Supported** if the combined liquidity-and-trend rule both raises the Sharpe ratio and reduces the maximum drawdown for every asset tested. **Mixed** if it reduces drawdowns for every asset but does not raise the Sharpe ratio for all of them. **Not supported** otherwise.
 
 ## References
 

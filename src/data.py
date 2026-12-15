@@ -132,7 +132,8 @@ def _yahoo_daily(ticker: str, start: str) -> pd.DataFrame:
 
 def daily_prices(ticker: str, start: str = config.START_DATE) -> pd.DataFrame:
     """Daily split- and dividend-adjusted OHLCV for one ticker."""
-    cache = _cache_path("prices", ticker)
+    key = ticker if start == config.START_DATE else f"{ticker}__{start}"
+    cache = _cache_path("prices", key)
     try:
         df = _yahoo_daily(ticker, start)
         cache.parent.mkdir(parents=True, exist_ok=True)
@@ -160,4 +161,15 @@ def load_prices(tickers) -> dict[str, pd.DataFrame]:
         except Exception as err:  # noqa: BLE001
             log.error("Skipping %s: %s", t, err)
         time.sleep(0.25)
+    return out
+
+
+def load_long_history() -> dict[str, pd.DataFrame]:
+    """Longer daily histories for the seasonality study."""
+    out = {}
+    for t, start in config.LONG_HISTORY.items():
+        try:
+            out[t] = daily_prices(t, start)
+        except Exception as err:  # noqa: BLE001
+            log.error("Skipping long history for %s: %s", t, err)
     return out

@@ -1,15 +1,3 @@
-# Fed policy monitor and FOMC event study
-
-<!-- REPO_ONLY -->
-> This file holds the method and narrative. Results, charts, and tables are generated weekly and published on the project site.
-<!-- /REPO_ONLY -->
-
-**Question.** Where does Fed policy stand, what is the market pricing next, and how have Bitcoin, the Nasdaq-100, the S&P 500, and long Treasuries moved on FOMC decision days?
-
-## Key findings (current build)
-
-<!-- KEY_FINDINGS -->
-
 ## Policy monitor
 
 The monitor tracks the indicators that summarize the policy stance and the market's expectations for it:
@@ -25,10 +13,6 @@ The monitor tracks the indicators that summarize the policy stance and the marke
 Decision dates are the statement days listed in `reference/fomc_decision_dates.csv`, including the unscheduled cuts of March 2020. Each decision is classified as a hike, cut, or hold from the change in the upper bound of the target range. Statements are released at 2:00 p.m. ET, before the equity close and before the 00:00 UTC daily crypto close used by Yahoo Finance, so the decision-day return captures the immediate reaction.
 
 For each asset the study reports the average return from the prior close to the decision-day close, the share of decision days with a positive return, and the average return through five further sessions, each alongside the asset's unconditional average over the same number of sessions.
-
-## Results
-
-<!-- RESULTS -->
 
 ## Limitations
 

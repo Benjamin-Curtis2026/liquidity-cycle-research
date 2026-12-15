@@ -1,15 +1,3 @@
-# Buying fear: testing fear and greed extremes
-
-<!-- REPO_ONLY -->
-> This file holds the method and narrative. Results, charts, and tables are generated weekly and published on the project site.
-<!-- /REPO_ONLY -->
-
-**Question.** Is buying when sentiment readings show fear or extreme fear rewarded? Specifically, do Bitcoin and U.S. stocks earn higher forward returns after fearful readings than on an average day, and does a rule that buys only in fear beat steady dollar-cost averaging?
-
-## Key findings (current build)
-
-<!-- KEY_FINDINGS -->
-
 ## Hypothesis
 
 Contrarian investors argue that fear pushes prices below fair value, so buying when sentiment is most pessimistic should earn above-average returns. Behavioral finance gives the idea some support: Baker and Wurgler (2006) find that when investor sentiment is low, subsequent returns are relatively high for the stocks most exposed to sentiment. The counterargument is that fear often arrives early in a decline, so a buyer at the first fearful reading can face a further large drawdown before any recovery.
@@ -37,10 +25,6 @@ Each component is converted to its percentile rank within the trailing two years
 
 Both indexes use the same regime bands: below 25 extreme fear, 25 to 44 fear, 45 to 55 neutral, 56 to 75 greed, and above 75 extreme greed.
 
-## Results
-
-<!-- RESULTS -->
-
 ## Limitations
 
 - **Short crypto history.** The crypto index begins in 2018, which covers only two full Bitcoin cycles. Extreme-fear episodes cluster in a few drawdowns, so the effective number of independent observations is small.
@@ -48,6 +32,10 @@ Both indexes use the same regime bands: below 25 extreme fear, 25 to 44 fear, 45
 - **Index construction.** Alternative.me's methodology and inputs may have changed over time, and its history is not guaranteed to be what was published in real time. The equity composite is this study's own construction and is not CNN's index.
 - **Survivorship.** Bitcoin and the Nasdaq-100 are among the best-performing assets of the period. Buying the dip in an asset that keeps rising is rewarded almost regardless of timing; the same rule applied to an asset in secular decline would not be.
 - **No costs or taxes** are included in the dollar-cost-averaging comparison.
+
+## How the verdict is set
+
+Based on entries into extreme fear for assets with at least five events. **Supported** if the six-month return after entry beats the baseline with p < 0.05 for a majority of assets. **Mixed** if any asset is significant or a majority beat the baseline without significance. **Not supported** otherwise.
 
 ## References
 
