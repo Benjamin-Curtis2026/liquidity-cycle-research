@@ -1,4 +1,4 @@
-I'm Benjamin Curtis, a biochemistry major at The University of Texas at Austin, class of 2028. I built this site to test, with data, the market ideas I follow most closely: how Federal Reserve liquidity moves risk assets, what markets expect from the Fed, whether pullbacks to major weekly moving averages or fearful sentiment are worth buying, how Bitcoin fits in a portfolio, and which layers of the AI build-out are leading.
+I'm Benjamin Curtis, a biochemistry major at The University of Texas at Austin, class of 2028. I built this site to test, with data, the market ideas I follow most closely: how Federal Reserve liquidity moves risk assets, what markets expect from the Fed, whether pullbacks to major weekly moving averages or fearful sentiment are worth buying, how Bitcoin fits in a portfolio, and which layers of the AI build-out are leading. Each month I also publish sector calls and keep score of them in public.
 
 ### Approach
 
@@ -12,7 +12,7 @@ I'm pursuing a Master of Science in Finance to build the formal foundation in as
 
 ### Data
 
-Federal Reserve Bank of St. Louis (FRED) for balance-sheet, rate, yield, inflation, labor, and credit series; Yahoo Finance for adjusted daily prices; Kalshi and Polymarket for rate-decision contracts; Alternative.me for the Crypto Fear & Greed Index; SEC EDGAR for company capital spending; the Federal Reserve Board for FOMC dates.
+Federal Reserve Bank of St. Louis (FRED) for balance-sheet, rate, yield, inflation, labor, and credit series; Yahoo Finance for adjusted daily prices; Kalshi and Polymarket for rate-decision contracts; Alternative.me for the Crypto Fear & Greed Index; SEC EDGAR for company capital spending; the Kenneth R. French Data Library for industry returns since 1926; the Federal Reserve Board for FOMC dates.
 
 ### Tools
 

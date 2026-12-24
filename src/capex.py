@@ -24,7 +24,7 @@ URL = "https://data.sec.gov/api/xbrl/companyconcept/CIK{cik}/us-gaap/{concept}.j
 
 def _fetch(cik: str, concept: str) -> list[dict] | None:
     cache = _cache_path("sec", f"{cik}_{concept}").with_suffix(".json")
-    ua = os.environ.get("SEC_USER_AGENT", config.SEC_USER_AGENT)
+    ua = os.environ.get("SEC_USER_AGENT") or config.SEC_USER_AGENT  # an unset Actions secret arrives as ""
     try:
         resp = requests.get(URL.format(cik=cik, concept=concept), headers={"User-Agent": ua}, timeout=30)
         if resp.status_code == 404:

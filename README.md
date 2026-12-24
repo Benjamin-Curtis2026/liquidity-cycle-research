@@ -6,6 +6,15 @@ Weekly research on Federal Reserve liquidity, interest rates, and the crypto and
 
 Every Monday, GitHub Actions downloads fresh data, reruns all fourteen studies, and republishes an interactive site. Each study answers a stated question with a verdict (Supported, Mixed, or Not supported) computed from the data by a published rule, so results update as new data arrives.
 
+## Forecasts
+
+[Sector calls](https://benjamin-curtis2026.github.io/liquidity-cycle-research/forecasts.html): each month, two methods rank the S&P 500 sectors for the next 13 weeks.
+
+- **Model:** relative momentum plus each sector's sensitivity to current moves in rates, credit, oil, and Fed liquidity.
+- **History:** the ten months since 1955 most like today, and how each sector did afterward.
+
+The first scheduled or manual build of each month locks the calls in [`history/forecasts.csv`](history), and later builds grade them against the S&P 500. The commit history shows when each call was made. [Methodology](research/15-sector-calls.md)
+
 ## Research
 
 | Study | Question | Methods |
@@ -35,7 +44,7 @@ Every Monday, GitHub Actions downloads fresh data, reruns all fourteen studies, 
 ## How it works
 
 ```
-FRED, Yahoo Finance, Kalshi, Polymarket, Alternative.me, SEC EDGAR
+FRED, Yahoo Finance, Kalshi, Polymarket, Alternative.me, SEC EDGAR, French Data Library
         →  src/ (analysis)  →  src/studies/ (one builder per study)  →  run_all.py
         →  site/ (HTML pages, JSON chart specs, CSV downloads)  →  GitHub Pages
 ```
@@ -57,10 +66,12 @@ liquidity-cycle-research/
 │   ├── studies/            One builder per study: verdict, statistics, charts, tables
 │   ├── web/                Chart specifications, page model, HTML rendering
 │   ├── explorer.py         Data files for the browser tools
+│   ├── sectors.py          Sector model, historical matching, and backtests
+│   ├── forecasts.py        Call ledger: locks calls and grades them when due
 │   ├── snapshot.py         Weekly history and "What changed this week"
 │   └── ...                 Analysis modules (liquidity, technicals, portfolio, capex, ...)
 ├── web/                    Stylesheet, chart and tool scripts, vendored chart libraries
-├── history/weekly.csv      One row of key readings per week, saved by the scheduled build
+├── history/                Weekly readings and the forecast ledger, saved by the scheduled build
 ├── reference/              FOMC decision dates
 ├── tests/                  Unit tests and an end-to-end build on synthetic data
 └── run_all.py              Builds the site
@@ -86,10 +97,11 @@ Tickers, baskets, and every parameter (moving-average windows, retracement band,
 
 ## Data
 
-- Federal Reserve Bank of St. Louis, FRED: 36 series covering the Fed balance sheet, ECB and Bank of Japan assets, exchange rates, policy rates, Treasury yields, inflation, labor, GDP, credit spreads, volatility, financial conditions, the dollar, and oil.
+- Federal Reserve Bank of St. Louis, FRED: 42 series covering the Fed balance sheet, ECB and Bank of Japan assets, exchange rates, policy rates, Treasury yields, inflation, labor, GDP, credit spreads, volatility, financial conditions, the dollar, and oil.
 - Yahoo Finance via `yfinance`: split- and dividend-adjusted daily prices.
 - Kalshi and Polymarket public market-data APIs: Fed rate and decision contracts.
 - Alternative.me: Crypto Fear & Greed Index.
+- Kenneth R. French Data Library: monthly industry and market returns since 1926.
 - SEC EDGAR XBRL company facts: capital spending and operating cash flow.
 - Board of Governors of the Federal Reserve System: FOMC meeting calendars.
 

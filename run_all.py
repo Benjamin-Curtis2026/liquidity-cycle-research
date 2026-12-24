@@ -13,7 +13,7 @@ from pathlib import Path
 
 from src import backtest, config, data, explorer, liquidity, snapshot
 from src import technicals as tech
-from src.studies import s_crypto, s_equities, s_fed, s_liquidity, s_risk, s_trend
+from src.studies import s_crypto, s_equities, s_fed, s_forecasts, s_liquidity, s_risk, s_trend
 from src.web import render
 from src.web.model import Stat, Study, Verdict
 
@@ -109,6 +109,19 @@ def run_study(builder, key, title, topic, doc, ctx) -> Study:
                                                     "This study could not be computed in this build; it will retry next week."), doc=doc)
 
 
+def build_forecasts(ctx: dict) -> str:
+    """The forecasts page. A failure here leaves the ledger untouched and the rest of the site intact."""
+    try:
+        return render.forecasts_page(s_forecasts.sector_calls(ctx), RESEARCH)
+    except Exception as err:  # noqa: BLE001
+        if os.environ.get("STRICT_BUILD"):
+            raise
+        log.error("Forecasts failed: %s\n%s", err, traceback.format_exc())
+        ctx["home"].pop("calls", None)
+        return render.page("Sector calls", '<header class="study-head"><h1>Sector calls</h1><p class="question">The sector calls '
+                           "could not be computed in this build; they will retry next week.</p></header>", "", "forecasts", path="forecasts.html")
+
+
 def hero_sentence(ctx: dict) -> str:
     parts = []
     reg = ctx["snap"].get("liq_regime")
@@ -150,6 +163,9 @@ def main() -> None:
         (OUT / "research" / f"{s.key}.html").write_text(render.study_page(s, prev, nxt, RESEARCH), encoding="utf-8")
     (OUT / "research" / "index.html").write_text(render.research_index(studies), encoding="utf-8")
 
+    # Forecasts (locks and grades calls on scheduled and manual builds)
+    (OUT / "forecasts.html").write_text(build_forecasts(ctx), encoding="utf-8")
+
     # Tools data
     explorer.export(ctx, TABLES)
     (OUT / "tools.html").write_text(render.tools_page(ctx["tools"].get("fed", []), ctx["tools"].get("heat"),
@@ -177,6 +193,7 @@ def main() -> None:
         "changes": changes or [{"dir": "flat", "text": "No regime changes this week. Readings are tracked from week to week in the history file."}],
         "changes_note": "Compared with the previous weekly build" if hist_prev else "Compared with the prior week's data",
         "tabs": tabs,
+        "calls": home.get("calls"),
     }
     (OUT / "index.html").write_text(render.home_page(home_ctx, studies), encoding="utf-8")
     about = (RESEARCH / "about.md").read_text(encoding="utf-8") if (RESEARCH / "about.md").exists() else ""

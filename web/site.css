@@ -276,6 +276,37 @@ details.acc > .prose { padding: 0 1rem 1rem; }
 .foot p { margin: 0.2rem 0; max-width: 60ch; }
 .foot a { color: var(--muted); }
 
+/* Forecasts */
+.study-head.top { margin-top: 1.4rem; }
+.status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--muted); margin: 0.9rem 0 0; }
+.lock { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; font-size: 0.8rem; color: var(--good); background: var(--good-bg); padding: 0.15rem 0.55rem 0.15rem 0.45rem; border-radius: 999px; }
+.lock.preview { color: var(--warn); background: var(--warn-bg); }
+.tier { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 0.14rem 0.55rem; border-radius: 999px; white-space: nowrap; }
+.tier.ow { color: var(--good); background: var(--good-bg); }
+.tier.uw { color: var(--bad); background: var(--bad-bg); }
+.tier.nt { color: var(--none); background: var(--none-bg); }
+.tier.none { color: var(--faint); background: transparent; border: 1px dashed var(--rule); }
+.tbl.calls table.data td, .tbl.calls table.data th { padding-top: 0.62rem; padding-bottom: 0.62rem; vertical-align: top; }
+.tbl.calls .sec-name { display: block; font-weight: 600; }
+.tbl.calls .sec-tk { display: block; font-size: 0.76rem; color: var(--faint); font-weight: 500; }
+.tbl.calls .cell-sub { display: block; font-size: 0.76rem; color: var(--muted); margin-top: 0.3rem; white-space: normal; max-width: 30ch; }
+.agree { font-size: 0.84rem; color: var(--faint); }
+.agree.agree-ow { color: var(--good); font-weight: 600; }
+.agree.agree-uw { color: var(--bad); font-weight: 600; }
+.agree.agree-split { color: var(--warn); font-weight: 600; }
+.cards.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.cards.two .card { padding: 1rem 1.1rem; }
+.cards.two .card h3 { font-size: 0.95rem; margin-bottom: 0.6rem; }
+.cards.two .card p { margin: 0.45rem 0 0; font-size: 0.92rem; display: grid; grid-template-columns: 6.6rem 1fr; gap: 0.7rem; align-items: baseline; }
+.cards.two .card .tier { text-align: center; }
+@media (max-width: 640px) {
+  .tbl.calls table.data td, .tbl.calls table.data th { padding-left: 0.6rem; padding-right: 0.4rem; }
+  .tbl.calls .sec-name { white-space: normal; max-width: 6.6rem; line-height: 1.3; }
+  .tbl.calls .tier { font-size: 0.72rem; padding: 0.12rem 0.42rem; }
+  .tbl.calls .cell-sub { max-width: 15ch; }
+}
+.fine { font-size: 0.82rem; color: var(--faint); margin-top: 1.2rem; }
+
 @media (max-width: 900px) {
   .tab-panel, .tool-grid { grid-template-columns: 1fr; }
   .explorer-side { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }

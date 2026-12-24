@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import logging
+import zipfile
 import os
 import re
 import time
@@ -63,9 +64,9 @@ def _http_get(url: str, params: dict | None = None, headers: dict | None = None,
 # ---------------------------------------------------------------------------
 # FRED
 # ---------------------------------------------------------------------------
-def _fred_api(series_id: str, key: str) -> pd.Series:
+def _fred_api(series_id: str, key: str, start: str = "2000-01-01") -> pd.Series:
     params = {"series_id": series_id, "api_key": key, "file_type": "json",
-              "observation_start": "2000-01-01"}
+              "observation_start": min(start, "2000-01-01")}
     obs = _http_get(FRED_API, params=params).json()["observations"]
     dates = pd.to_datetime([o["date"] for o in obs])
     values = pd.to_numeric(pd.Series([o["value"] for o in obs]), errors="coerce")
@@ -85,7 +86,7 @@ def fred_series(series_id: str, start: str = config.START_DATE) -> pd.Series:
     cache = _cache_path("fred", series_id)
     key = os.environ.get("FRED_API_KEY", "").strip()
     try:
-        s = (_fred_api(series_id, key) if key else _fred_csv(series_id)).dropna()
+        s = (_fred_api(series_id, key, start) if key else _fred_csv(series_id)).dropna()
         if s.empty:
             raise ValueError("empty series")
         cache.parent.mkdir(parents=True, exist_ok=True)
@@ -173,3 +174,81 @@ def load_long_history() -> dict[str, pd.DataFrame]:
         except Exception as err:  # noqa: BLE001
             log.error("Skipping long history for %s: %s", t, err)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Kenneth French data library (industry returns back to 1926)
+# ---------------------------------------------------------------------------
+FRENCH_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/{name}_CSV.zip"
+
+
+def parse_french(text: str) -> pd.DataFrame:
+    """First monthly block of a French data-library CSV, as decimal returns indexed by month.
+
+    The files open with a few description lines, then a header row that starts with a comma
+    (",NoDur,Durbl,..."), then rows keyed by YYYYMM until a blank line; annual blocks follow.
+    """
+    cols, rows = None, []
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.split(",")]
+        if cols is None:
+            if len(cells) > 2 and cells[0] == "" and all(c and not re.fullmatch(r"[-\d.]+", c) for c in cells[1:]):
+                cols = cells[1:]
+            continue
+        if re.fullmatch(r"\d{6}", cells[0] or ""):
+            rows.append(cells[: len(cols) + 1])
+        elif rows:
+            break
+    if not cols or not rows:
+        raise ValueError("unrecognized French data-library format")
+    df = pd.DataFrame([r[1:] for r in rows], columns=cols,
+                      index=pd.PeriodIndex([r[0] for r in rows], freq="M")).apply(pd.to_numeric, errors="coerce")
+    df = df.mask(df <= -99.99) / 100.0
+    df.index.name = "month"
+    return df
+
+
+def french_monthly(name: str) -> pd.DataFrame:
+    """Monthly returns from the French data library, cached like every other source."""
+    cache = _cache_path("french", name)
+    try:
+        resp = _http_get(FRENCH_URL.format(name=name), headers=BROWSER_HEADERS, retries=2, timeout=30)
+        with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+            member = next(n for n in zf.namelist() if n.lower().endswith(".csv"))
+            text = zf.read(member).decode("latin-1")
+        df = parse_french(text)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(cache)
+        log.info("French %s through %s", name, df.index[-1])
+        return df
+    except Exception as err:  # noqa: BLE001
+        if not cache.exists():
+            raise
+        log.warning("French %s download failed (%s); using cached copy", name, err)
+        df = pd.read_csv(cache, index_col=0)
+        df.index = pd.PeriodIndex(df.index.astype(str), freq="M")
+        return df.astype(float)
+
+
+def load_sector_inputs() -> dict:
+    """Everything the sector calls need: fund prices since 1998, long FRED histories, French industries."""
+    prices = {}
+    for t in list(config.SECTORS) + [config.SECTOR_BENCH]:
+        try:
+            prices[t] = daily_prices(t, config.SECTOR_START)
+        except Exception as err:  # noqa: BLE001
+            log.error("Sector prices %s unavailable: %s", t, err)
+        time.sleep(0.25)
+    fred = {}
+    for sid, start in config.SECTOR_FRED.items():
+        try:
+            fred[sid] = fred_series(sid, start)
+        except Exception as err:  # noqa: BLE001
+            log.error("FRED %s unavailable for the sector calls: %s", sid, err)
+    french = {}
+    for name in (config.FRENCH_INDUSTRIES, config.FRENCH_FACTORS):
+        try:
+            french[name] = french_monthly(name)
+        except Exception as err:  # noqa: BLE001
+            log.error("French %s unavailable: %s", name, err)
+    return {"prices": prices, "fred": fred, "french": french}

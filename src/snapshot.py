@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import fmt
+from . import config, fmt
 
 ROOT = Path(__file__).resolve().parents[1]
 HISTORY = ROOT / "history" / "weekly.csv"
@@ -93,6 +93,13 @@ def changes(snap: dict, series_prev: dict, hist_prev: dict) -> list[dict]:
         d = nl - pnl
         out.append({"dir": "up" if d > 0 else "down",
                     "text": f"Net liquidity {'rose' if d > 0 else 'fell'} ${abs(d):,.0f}bn on the week to ${nl / 1000:,.2f}tn; the regime is still {str(reg).lower()}."})
+
+    ow, pow_ = snap.get("sector_model_ow"), prev.get("sector_model_ow")
+    if isinstance(ow, str) and isinstance(pow_, str) and ow and pow_:
+        added = [config.SECTORS.get(t, t) for t in ow.split("|") if t not in pow_.split("|")]
+        dropped = [config.SECTORS.get(t, t) for t in pow_.split("|") if t not in ow.split("|")]
+        if added:
+            out.append({"dir": "alert", "text": f"The sector model's top three now include **{', '.join(added)}**, replacing {', '.join(dropped)}. [Sector calls](forecasts.html)"})
 
     m, pm = snap.get("next_meeting"), prev.get("next_meeting")
     tp, ptp = _num(snap.get("top_p")), _num(prev.get("top_p"))

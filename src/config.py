@@ -7,8 +7,8 @@ the next build (local or GitHub Actions) picks them up.
 AUTHOR = "Benjamin Curtis"
 SITE_TITLE = "Liquidity Cycle Research"
 SITE_DESCRIPTION = (
-    "Weekly research on Federal Reserve liquidity, interest rates, and the crypto and "
-    "AI-infrastructure trades, rebuilt every Monday from public data."
+    "Weekly research on Federal Reserve liquidity, interest rates, crypto, and the AI trade, plus "
+    "monthly sector calls with a public track record. Rebuilt every Monday from public data."
 )
 REPO = "Benjamin-Curtis2026/liquidity-cycle-research"
 SITE_URL = "https://benjamin-curtis2026.github.io/liquidity-cycle-research/"
@@ -166,6 +166,41 @@ SEC_CAPEX_CONCEPTS = [
 ]
 SEC_OCF_CONCEPT = "NetCashProvidedByUsedInOperatingActivities"
 SEC_USER_AGENT = "Liquidity Cycle Research (github.com/Benjamin-Curtis2026/liquidity-cycle-research)"
+
+# ---------------------------------------------------------------------------
+# Sector calls (forecasts page)
+# ---------------------------------------------------------------------------
+SECTORS = {
+    "XLK": "Technology", "XLF": "Financials", "XLE": "Energy", "XLV": "Health care",
+    "XLY": "Consumer discretionary", "XLP": "Consumer staples", "XLI": "Industrials",
+    "XLB": "Materials", "XLU": "Utilities", "XLRE": "Real estate", "XLC": "Communication services",
+}
+SECTOR_BENCH = "SPY"
+SECTOR_START = "1998-12-01"          # Select Sector SPDR funds launched in December 1998
+SECTOR_HORIZON = 13                  # weeks; every call is graded 13 weeks after its data date
+SECTOR_TOP_N = 3                     # top 3 Overweight, bottom 3 Underweight, the rest Neutral
+SECTOR_BACKTEST_START = "2006-01-01"
+MODEL_MOMENTUM = (26, 4)             # relative return from 26 weeks ago to 4 weeks ago
+MODEL_MIN_TRAIN = 156                # weeks of history before a sector's macro fit is used
+ANALOG_K = 10                        # closest historical months used by the History column
+ANALOG_SPACING = 6                   # months between any two matches (distinct episodes)
+ANALOG_EXCLUDE = 24                  # ignore the most recent 24 months when searching
+ANALOG_HORIZON = 3                   # months of forward returns per match
+ANALOG_LONG_BACKTEST_START = "1975-01"
+# Kenneth French 12-industry portfolios standing in for each sector before the funds existed
+FRENCH_INDUSTRIES = "12_Industry_Portfolios"
+FRENCH_FACTORS = "F-F_Research_Data_Factors"
+FRENCH_MAP = {
+    "XLK": ["BusEq"], "XLF": ["Money"], "XLE": ["Enrgy"], "XLV": ["Hlth"], "XLY": ["Durbl", "Shops"],
+    "XLP": ["NoDur"], "XLI": ["Manuf"], "XLB": ["Chems"], "XLU": ["Utils"], "XLC": ["Telcm"],
+}
+# FRED series for the sector work and how far back each is needed
+SECTOR_FRED = {
+    "DGS10": "2002-06-01", "BAA10Y": "2002-06-01", "DCOILWTICO": "2002-06-01",
+    "WALCL": "2002-12-01", "WTREGEN": "2002-12-01", "RRPONTSYD": "2002-12-01",
+    "GS10": "1950-01-01", "TB3MS": "1950-01-01", "FEDFUNDS": "1950-01-01", "BAA": "1950-01-01",
+    "CPIAUCSL": "1950-01-01", "UNRATE": "1950-01-01", "WTISPLC": "1950-01-01",
+}
 
 LEVEL_CONFLUENCE_TOL = 0.025         # levels within 2.5% of each other are "confluent"
 VOLUME_PROFILE_DAYS = 730            # calendar-day lookback for the volume profile

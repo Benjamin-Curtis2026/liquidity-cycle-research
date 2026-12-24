@@ -24,7 +24,7 @@ def _to_billions(s: pd.Series) -> pd.Series:
     return s / 1000 if s.median() > 50_000 else s
 
 
-def net_liquidity(fred: dict[str, pd.Series]) -> pd.DataFrame:
+def net_liquidity(fred: dict[str, pd.Series], start: str = config.START_DATE) -> pd.DataFrame:
     """Weekly net liquidity in billions of USD, dated to the Friday it is known.
 
     Balance-sheet data reference Wednesday and are published Thursday afternoon (H.4.1),
@@ -42,7 +42,7 @@ def net_liquidity(fred: dict[str, pd.Series]) -> pd.DataFrame:
     df["net_liquidity"] = df["fed_assets"] - df["tga"] - df["rrp"]
     df.index = df.index + pd.Timedelta(days=2)
     df.index.name = "date"
-    return df[df.index >= pd.Timestamp(config.START_DATE)]
+    return df[df.index >= pd.Timestamp(start)]
 
 
 def add_regime(liq: pd.DataFrame, window: int = config.LIQUIDITY_WINDOW) -> pd.DataFrame:

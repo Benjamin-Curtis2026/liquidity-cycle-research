@@ -10,6 +10,6 @@ Delete this comment block before saving.
 
 I'm a biochemistry major at The University of Texas at Austin, class of 2028, pursuing a Master of Science in Finance and a career in financial analysis and advising.
 
-**Research:** [Liquidity Cycle Research](https://benjamin-curtis2026.github.io/liquidity-cycle-research/) is my weekly-updated study of Federal Reserve liquidity, long-term trend structure, and the AI-infrastructure, nuclear, and crypto trades ([code](https://github.com/Benjamin-Curtis2026/liquidity-cycle-research)).
+**Research:** [Liquidity Cycle Research](https://benjamin-curtis2026.github.io/liquidity-cycle-research/) tests 14 questions about Federal Reserve liquidity, interest rates, crypto, and the AI-infrastructure trade, and rebuilds every Monday from public data ([code](https://github.com/Benjamin-Curtis2026/liquidity-cycle-research)).
 
 **Interests:** monetary policy and liquidity cycles, crypto market structure, technology and energy equities, quantitative methods.

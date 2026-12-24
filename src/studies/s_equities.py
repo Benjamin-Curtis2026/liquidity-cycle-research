@@ -100,7 +100,10 @@ def ai_capex(ctx) -> Study:
     out.index = out.index.astype(str)
     save(ctx, out.reset_index().rename(columns={"index": "quarter"}), "hyperscaler_capex.csv")
     to_ts = lambda s: pd.Series(s.to_numpy(), index=s.index.to_timestamp(how="end").normalize())  # noqa: E731
-    recent = cap[cap.index >= cap.index.max() - 19]
+    # End the bar chart at the latest quarter every company has reported, so an early
+    # fiscal-quarter filer (Oracle) does not show as a lone partial bar.
+    end = full.index.max() if not full.empty else cap.index.max()
+    recent = cap[(cap.index <= end) & (cap.index >= end - 19)]
     stacked = C.bars("Quarterly capital spending by company ($bn)", [str(q) for q in recent.index],
                      {c: recent[c].round(2).tolist() for c in recent.columns}, fmt="num1", stacked=True, height=340,
                      colors=CO_COLORS, subtitle="Cash paid for property and equipment, calendar quarters, from 10-Q and 10-K filings")

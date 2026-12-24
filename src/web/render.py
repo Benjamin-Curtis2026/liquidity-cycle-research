@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import markdown as md
+import pandas as pd
 
 from .. import config
 from .model import TOPICS, Stat, Study, Table
@@ -55,7 +56,7 @@ FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox
            "%3Crect width='32' height='32' rx='7' fill='%2314213a'/%3E%3Cpath d='M6 21c4 0 5-9 10-9s6 6 10 6' "
            "fill='none' stroke='%2300b894' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")
 
-NAV = [("Monitor", "index.html", "home"), ("Research", "research/index.html", "research"),
+NAV = [("Monitor", "index.html", "home"), ("Forecasts", "forecasts.html", "forecasts"), ("Research", "research/index.html", "research"),
        ("Tools", "tools.html", "tools"), ("About", "about.html", "about")]
 
 
@@ -110,7 +111,7 @@ def page(title: str, body: str, root: str, active: str, description: str | None 
 </main>
 <footer class="foot"><div class="wrap">
 <div>
-<p>Built {built_stamp()} by {esc(config.AUTHOR)}. Data from FRED, Yahoo Finance, Kalshi, Polymarket, Alternative.me, and SEC EDGAR.</p>
+<p>Built {built_stamp()} by {esc(config.AUTHOR)}. Data from FRED, Yahoo Finance, Kalshi, Polymarket, Alternative.me, SEC EDGAR, and the Kenneth R. French Data Library.</p>
 <p>For research and education only; not investment advice.</p>
 </div>
 <div>
@@ -328,6 +329,7 @@ def home_page(home: dict, studies: list[Study]) -> str:
 <section class="section" aria-labelledby="wk-h"><div class="section-head"><h2 id="wk-h">This week</h2><p>Select a card for the full study.</p></div>
 <div class="metrics">{metrics}</div></section>
 {changes}
+{calls_strip(home.get("calls"))}
 <section class="section" aria-labelledby="mon-h"><div class="section-head"><h2 id="mon-h">Monitor</h2><p>Hover for values; use the range buttons to zoom.</p></div>
 <div class="tabs" role="tablist" aria-label="Monitor topics">{"".join(tabs)}</div>
 {"".join(panels)}</section>
@@ -419,6 +421,87 @@ def tools_page(fed_specs: list[dict], heat_spec: dict | None, years: list[int], 
 {f'<section class="section" id="correlations" aria-labelledby="cor-h"><div class="section-head"><h2 id="cor-h">Correlation matrix</h2><p>Weekly returns over the last two years.</p></div>{heat}</section>' if heat else ''}
 """
     return page("Tools", body, "", "tools", path="tools.html", scripts=("echarts", "lwc"))
+
+
+TIER_CLASS = {"Overweight": "ow", "Underweight": "uw", "Neutral": "nt"}
+
+
+def tier_pill(tier: str | None) -> str:
+    if not tier:
+        return '<span class="tier none">No call</span>'
+    return f'<span class="tier {TIER_CLASS.get(tier, "nt")}">{esc(tier)}</span>'
+
+
+def calls_table(rows: list[dict]) -> str:
+    body = []
+    for r in rows:
+        agree = r.get("agree") or ""
+        a_cls = "agree-ow" if agree == "Both Overweight" else "agree-uw" if agree == "Both Underweight" else "agree-split" if agree == "Split" else ""
+        body.append(
+            f'<tr><th scope="row" class="txt"><span class="sec-name">{esc(r["name"])}</span><span class="sec-tk">{esc(r["ticker"])}</span></th>'
+            f'<td class="txt">{tier_pill(r.get("model"))}<span class="cell-sub">{esc(r.get("model_detail", ""))}</span></td>'
+            f'<td class="txt">{tier_pill(r.get("history"))}<span class="cell-sub">{esc(r.get("history_detail", ""))}</span></td>'
+            f'<td class="txt"><span class="agree {a_cls}">{esc(agree) if agree else "&ndash;"}</span></td></tr>')
+    return ('<div class="tbl calls"><div class="tbl-scroll"><table class="data"><thead><tr>'
+            '<th scope="col" class="txt">Sector</th><th scope="col" class="txt">Model</th>'
+            '<th scope="col" class="txt">History</th><th scope="col" class="txt">Agreement</th></tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div></div>')
+
+
+def forecasts_page(fc: dict, research_dir: Path) -> str:
+    r = Renderer()
+    st = fc["status"]
+    if st["locked"]:
+        status = (f'<span class="lock">{icon("supported", 13)} Locked</span> {esc(st["month"])} calls, made {esc(_d(st["issued"]))} '
+                  f'from data through {esc(_d(st["lock_data_date"]))}. Next calls lock {esc(_d(st["next"]))}.')
+    else:
+        status = (f'<span class="lock preview">{icon("alert", 13)} Preview</span> This week\'s reading, from data through {esc(_d(st["data_date"]))}. '
+                  f'The {esc(st["month"])} calls lock on the next scheduled or manual build.')
+    _, sections = parse_doc(research_dir / fc["doc"]) if fc.get("doc") else ({}, [])
+    method = ""
+    if sections:
+        method = ('<section class="method" aria-labelledby="method-h"><h2 id="method-h">Methodology and sources</h2>'
+                  + "".join(f'<details class="acc"><summary>{esc(t)}</summary><div class="prose">{c}</div></details>'
+                            for t, c in sections) + "</section>")
+    downloads = ('<div class="downloads" aria-label="Downloads">'
+                 + "".join(f'<a href="data/{esc(f)}" download>{icon("down", 13)} {esc(lbl)}</a>' for lbl, f in fc.get("downloads", []))
+                 + "</div>")
+    body = f"""<header class="study-head top"><h1>Sector calls</h1>
+<p class="question">Which sectors should beat the S&amp;P 500 over the next three months? Two separate methods make a call every month, and every result is kept.</p></header>
+<p class="status-line">{status}</p>
+<div class="verdict">{tag_html("monitor", "This month")}<p>{inline_md(fc["headline"])}</p></div>
+<div class="metrics">{"".join(metric_html(s) for s in fc["stats"])}</div>
+<section class="section" aria-labelledby="calls-h"><div class="section-head"><h2 id="calls-h">The calls</h2>
+<p>Top three sectors Overweight, bottom three Underweight, graded against the S&amp;P 500 after 13 weeks.</p></div>
+{calls_table(fc["rows"])}</section>
+<div class="blocks">{"".join(r.block(b) for b in fc["blocks"])}</div>
+{method}
+{downloads}
+<p class="fine">Sector views for research and education, not recommendations to buy or sell any security.</p>"""
+    return page("Sector calls", body, "", "forecasts", path="forecasts.html",
+                description="Monthly sector calls from a factor model and from historical analogs, with a live track record.")
+
+
+def _d(x) -> str:
+    if x is None:
+        return "–"
+    ts = pd.Timestamp(x)
+    return f"{ts:%b} {ts.day}, {ts:%Y}"
+
+
+def calls_strip(c: dict | None) -> str:
+    if not c:
+        return ""
+    def names(ts):
+        return ", ".join(config.SECTORS.get(t, t) for t in ts) or "&ndash;"
+    rec = c.get("record")
+    status = "locked" if c.get("locked") else "preview"
+    return f"""<section class="section" aria-labelledby="calls-home-h"><div class="section-head"><h2 id="calls-home-h">Sector calls</h2>
+<p><a href="forecasts.html">{esc(c["month"])} calls ({status}){f", live record {esc(rec)}" if rec else ""}</a></p></div>
+<div class="cards two">
+<article class="card"><h3>Model</h3><p>{tier_pill("Overweight")} {names(c["model_ow"])}</p><p>{tier_pill("Underweight")} {names(c["model_uw"])}</p></article>
+<article class="card"><h3>History</h3><p>{tier_pill("Overweight")} {names(c["hist_ow"])}</p><p>{tier_pill("Underweight")} {names(c["hist_uw"])}</p></article>
+</div></section>"""
 
 
 def about_page(text_md: str) -> str:
