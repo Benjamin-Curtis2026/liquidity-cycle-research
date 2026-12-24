@@ -14,7 +14,30 @@ from .common import save
 log = logging.getLogger(__name__)
 
 BOOK_MODEL, BOOK_HIST = "sector-model", "sector-history"
-TONE_LABEL = {"supported": "Supported", "mixed": "Mixed", "rejected": "Not supported", "unavailable": "Unavailable"}
+
+
+def _model_detail(r) -> str:
+    """'Strong momentum, favorable macro' from the two standardized parts of the score."""
+    m, c = r["z_mom"], r["z_macro"]
+    mom = "Strong" if m >= 0.5 else "Weak" if m <= -0.5 else "Average"
+    if pd.isna(c):
+        return f"{mom} momentum"
+    return f"{mom} momentum, {'favorable' if c >= 0.5 else 'unfavorable' if c <= -0.5 else 'neutral'} macro"
+
+
+def testing_note(st_m: dict, st_h: dict) -> str:
+    """One honest paragraph on how the two methods did in testing."""
+    if not st_m or not st_h:
+        return ""
+    lead = (f"I ran both methods on every month since {st_m['first']:%Y}. The model was right on {fmt.pct(st_m['hit'], 1, False)} of its calls "
+            f"and history on {fmt.pct(st_h['hit'], 1, False)}. Random picks would land between {fmt.pct(st_m['rand_lo'], 1, False)} "
+            f"and {fmt.pct(st_m['rand_hi'], 1, False)}. ")
+    good = [n for n, st in (("the model", st_m), ("history", st_h)) if sectors.backtest_result(st) == "Beats random picks"]
+    if not good:
+        return lead + ("So neither method has shown an edge in testing. Treat the calls as a public experiment: "
+                       "the live record will show whether either one can do better.")
+    return lead + (f"In testing, {' and '.join(good)} did better than chance. A backtest is easier to pass than the real thing, so the live record is what counts.")
+
 
 
 def _names(tickers) -> str:
@@ -50,7 +73,7 @@ def sector_calls(ctx) -> dict:
     mnow, hnow = res["model_now"], res["history_now"]
     if mnow.empty:
         raise ValueError("the sector model has no current scores")
-    mnow["detail"] = [f"score {v:+.2f}" for v in mnow["score"]]
+    mnow["detail"] = [_model_detail(r) for _, r in mnow.iterrows()]
     if hnow.empty:
         hnow = pd.DataFrame(columns=["mean", "beat", "n", "tier", "name", "detail"])
     else:
@@ -110,19 +133,22 @@ def sector_calls(ctx) -> dict:
     total = forecasts.record(ledger[ledger["book"].isin([BOOK_MODEL, BOOK_HIST])]) if not ledger.empty else rec["both"]
     open_calls = forecasts.progress(ledger, W)
     graded = ledger[ledger["result"].isin(["Win", "Loss"])] if not ledger.empty else ledger
-    next_lock = _first_monday(today)
+    start = pd.Timestamp(config.CALLS_START)
+    started = today >= start
+    next_lock = _first_monday(today) if started else start + pd.Timedelta(days=(7 - start.weekday()) % 7)
     first_due = pd.to_datetime(open_calls["due"]).min() if len(open_calls) else None
 
     st_m, st_h, st_l = res["st_model"], res["st_hist"], res["st_long"]
     stats = [
         Stat("Live record", f"{total['wins']}–{total['losses']}" if total["calls"] else "0–0",
              (f"{fmt.pct(total['hit'], 0, False)} of graded calls right" if total["calls"]
-              else f"First calls graded {fmt.date(first_due)}" if first_due is not None else "Calls lock monthly")),
-        Stat("Model, backtest", fmt.pct(st_m.get("hit"), 0, False) if st_m else "–",
-             f"hit rate on {st_m.get('calls', 0):,} calls since {st_m['first']:%Y}" if st_m else ""),
-        Stat("History, backtest", fmt.pct(st_h.get("hit"), 0, False) if st_h else "–",
-             f"hit rate on {st_h.get('calls', 0):,} calls since {st_h['first']:%Y}" if st_h else ""),
-        Stat("Next calls lock", fmt.date(next_lock) if locked else "Next build", "first scheduled or manual build of each month"),
+              else f"First calls graded {fmt.date(first_due)}" if first_due is not None else "Starts with the first locked calls")),
+        Stat("Model, in testing", f"{fmt.pct(st_m['hit'], 1, False)} right" if st_m else "–",
+             f"Random picks: {fmt.pct(st_m['rand_lo'], 1, False)} to {fmt.pct(st_m['rand_hi'], 1, False)}" if st_m else ""),
+        Stat("History, in testing", f"{fmt.pct(st_h['hit'], 1, False)} right" if st_h else "–",
+             f"Random picks: {fmt.pct(st_h['rand_lo'], 1, False)} to {fmt.pct(st_h['rand_hi'], 1, False)}" if st_h else ""),
+        Stat("First calls lock" if not started else "Next calls lock", fmt.date(next_lock) if locked or not started else "Next build",
+             "then the first build of each month" if not started else "first build of each month"),
     ]
 
     # Charts: this week's reading
@@ -203,7 +229,8 @@ def sector_calls(ctx) -> dict:
     blocks += [H2("Track record", "record")]
     if not total["calls"]:
         blocks.append(P("No calls have come due yet. " + (f"The first ones are graded on {fmt.date(first_due)}." if first_due is not None
-                                                          else "The first calls lock on the next scheduled or manual build.")))
+                                                          else f"The first calls lock on {fmt.date(next_lock)} and are graded 13 weeks later." if not started
+                                                          else "The first calls lock on the next build.")))
     blocks.append(Tbl(Table(["Method", "Graded calls", "Wins", "Losses", "Hit rate", "Overweight vs S&P", "Underweight vs S&P"],
                             tr_rows, title="Live record", note=rec_note, sortable=False)))
     if len(open_calls):
@@ -227,27 +254,28 @@ def sector_calls(ctx) -> dict:
         curves.append(C.line("History", res["curve_hist"], "s2"))
     bt_rows = []
     for label, st in (("Model", st_m), ("History", st_h), ("Both agree", res["st_both"]), ("History, industry data", st_l)):
-        if not st:
-            continue
-        tone = sectors.verdict_tone(st)
-        bt_rows.append([label, f"{st['first']:%Y}–{st['last']:%Y}", f"{st['calls']:,}", Table.pct(st["hit"], 0, False),
-                        (f"{fmt.pct(st['ow_hit'], 0, False)} ({fmt.pct(st['base_ow'], 0, False)})", st["ow_hit"]),
-                        (f"{fmt.pct(st['uw_hit'], 0, False)} ({fmt.pct(st['base_uw'], 0, False)})", st["uw_hit"]),
-                        Table.pct(st["spread"], color=True), Table.p(st["p"]), TONE_LABEL[tone]])
-    blocks += [H2("Backtest", "backtest"),
-               P("The same rules run on every month since 2006, using only data that was available at the time. This is a backtest, not "
-                 "the live record: the rules were written knowing how markets went, so treat it as a sanity check rather than proof.")]
-    if curves:
-        blocks.append(Chart(C.timeseries("Overweight minus Underweight, backtest", series=curves, fmt="num", log=False,
-                                         subtitle="Growth of 100; each month's calls held 13 weeks, open months weighted equally",
-                                         hlines=[{"y": 100, "label": ""}], default="All", rebase=True)))
+        if st:
+            bt_rows.append([label, f"{st['first']:%Y}–{st['last']:%Y}", f"{st['calls']:,}", Table.pct(st["hit"], 1, False),
+                            (f"{fmt.pct(st['rand_lo'], 1, False)} to {fmt.pct(st['rand_hi'], 1, False)}", st["rand_lo"]),
+                            Table.pct(st["edge"], 2, color=True), Table.p(st["p"]), Table.num(st["rank"], 3, True), sectors.backtest_result(st)])
+    st_agree = res["st_both"].get("calls", 0) / max(1, min(st_m.get("calls", 1), st_h.get("calls", 1)))
+    blocks += [H2("How the methods did in testing", "backtest"), P(testing_note(st_m, st_h)),
+               P("**Why so close to 50%?** Each call is a yes-or-no question: did the sector beat the S&P 500? Any single sector does that a little "
+                 "less than half the time, so guessing scores about 50%. "
+                 f"The two methods landing on nearly the same number doesn't mean they make the same calls: they agreed on only {st_agree:.0%} of them."
+                 if st_m and st_h and abs(st_m["hit"] - 0.5) < 0.03 and abs(st_h["hit"] - 0.5) < 0.03 else
+                 "Each call is a yes-or-no question: did the sector beat the S&P 500? Guessing scores about 50%, so that is the number to beat.")]
     if bt_rows:
-        blocks.append(Tbl(Table(["Method", "Period", "Calls", "Hit rate", "Overweight right (base)",
-                                 "Underweight right (base)", "Avg spread", "p-value", "Result"],
-                                bt_rows, title="Backtest results", text_cols=(0, 1, 8), sortable=False,
-                                note=("The base rate is how often any sector beat (or lagged) the S&P 500, so a call only adds value above it. "
-                                      "Avg spread is Overweight minus Underweight over 13 weeks. The p-value uses only calls at least three months apart, so outcomes don't overlap. "
-                                      "The industry-data row tests History on Kenneth French's industries from 1975, graded on industry returns."))))
+        blocks.append(Tbl(Table(["Method", "Period", "Calls", "Right", "Random picks", "Average edge per call", "p-value", "Ranking score", "Result"],
+                                bt_rows, title="Test results", text_cols=(0, 1, 8), sortable=False,
+                                note=("Every call uses only data available on its date. The random range holds 95% of the scores from dealing the same number of "
+                                      "calls to random sectors. The edge is how far the average call moved the right way against the S&P 500 over 13 weeks. "
+                                      "A p-value under 0.05 would mean the edge is unlikely to be luck. The ranking score asks a harder question, whether all the sectors "
+                                      "were ranked in the right order: 0 is no skill and 1 is perfect. The last row tests History on industry returns back to 1975."))))
+    if curves:
+        blocks.append(Chart(C.timeseries("Overweight minus Underweight, in testing", series=curves, fmt="num", log=False,
+                                         subtitle="Growth of 100 from owning the Overweight sectors against the Underweight ones; above 100 means the calls helped",
+                                         hlines=[{"y": 100, "label": ""}], default="All", rebase=True)))
 
     # Downloads
     current = pd.DataFrame({"sector": [r["name"] for r in rows], "ticker": [r["ticker"] for r in rows],
@@ -268,7 +296,9 @@ def sector_calls(ctx) -> dict:
     h_uw = list(h_calls.index[h_calls["tier"] == "Underweight"])
     ctx["home"]["calls"] = {"month": month_name, "locked": locked, "model_ow": m_ow, "model_uw": m_uw,
                             "hist_ow": h_ow, "hist_uw": h_uw, "both_ow": both_ow, "both_uw": both_uw,
-                            "record": f"{total['wins']}–{total['losses']}" if total["calls"] else None}
+                            "record": f"{total['wins']}–{total['losses']}" if total["calls"] else None,
+                            "hit_m": st_m.get("hit"), "hit_h": st_h.get("hit"), "proven": any(sectors.backtest_result(x) == "Beats random picks" for x in (st_m, st_h)),
+                            "first_lock": None if started else next_lock}
     if not mnow.empty:
         ctx["snap"]["sector_model_ow"] = "|".join(mnow.index[mnow["tier"] == "Overweight"])
         ctx["snap"]["sector_model_uw"] = "|".join(mnow.index[mnow["tier"] == "Underweight"])
@@ -276,8 +306,8 @@ def sector_calls(ctx) -> dict:
     status = {"locked": locked, "month": month_name, "data_date": t,
               "issued": pd.Timestamp(lock_row["issued"]) if lock_row is not None else None,
               "lock_data_date": pd.Timestamp(lock_row["data_date"]) if lock_row is not None else None,
-              "next": next_lock}
-    return {"status": status, "headline": headline, "stats": stats, "rows": rows, "blocks": blocks,
+              "next": next_lock, "started": started}
+    return {"status": status, "headline": headline, "stats": stats, "rows": rows, "blocks": blocks, "testing": testing_note(st_m, st_h),
             "doc": "15-sector-calls.md",
             "downloads": [("Call ledger (CSV)", "forecasts.csv"), ("This month's calls (CSV)", "sector_calls_current.csv"),
                           ("Backtest calls (CSV)", "sector_backtest_calls.csv"), ("Matched months (CSV)", "sector_analogs.csv")]}

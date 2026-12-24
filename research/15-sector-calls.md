@@ -1,6 +1,6 @@
 ## How the calls work
 
-Two methods rank the S&P 500 sectors using the Select Sector SPDR funds. The top three are Overweight, the bottom three Underweight, and the rest Neutral. The page shows a fresh reading every week, but only the first scheduled or manual build of each month goes on the record. Monthly calls limit how much the 13-week outcomes overlap; weekly calls would count nearly the same bet over and over.
+Two methods rank the S&P 500 sectors using the Select Sector SPDR funds. The top three are Overweight, the bottom three Underweight, and the rest Neutral. History has one extra rule: a sector is Overweight only if it beat the market on average after the matches, and Underweight only if it lagged. The page shows a fresh reading every week, but only the first scheduled or manual build of each month goes on the record, starting in January 2027. Monthly calls limit how much the 13-week outcomes overlap; weekly calls would count nearly the same bet over and over.
 
 ## The model
 
@@ -22,6 +22,19 @@ The forecast for each sector is its average return relative to the market over t
 A call is graded 13 weeks after its data date on total return against SPY. Overweight wins if the sector beat SPY; Underweight wins if it lagged. Neutral calls are not graded. Calls are written to `history/forecasts.csv` and committed to the repository by the build, so the commit history shows when each was made, and a graded row is never changed.
 
 The ledger counts each sector call separately. Calls made in the same month share the same market, and calls in neighboring months overlap, so the record holds less independent evidence than the number of calls suggests.
+
+## How the test works
+
+The same rules run on the first week of every month since 2006, using only data dated before each call. Four numbers judge the result:
+
+- **Right:** the share of Overweight calls that beat SPY and Underweight calls that lagged it.
+- **Random picks:** the range holding 95% of scores when the same number of calls is dealt to random sectors each month, repeated 2,000 times.
+- **Average edge per call:** the sector's return minus SPY's, with the sign flipped for Underweight calls. Its p-value uses Newey-West standard errors, because calls are monthly but each is held 13 weeks, so neighboring outcomes overlap.
+- **Ranking score:** the average rank correlation between the scores and what the sectors then did, across all sectors each month. It counts big moves and small ones in proportion to their order and does not depend on the benchmark.
+
+A method only counts as beating random picks if its edge is positive with a p-value below 0.05.
+
+The test itself was checked on simulated data. On 24 sets of pure noise, the model averaged 50.0% right and was flagged as significant once. When a real pattern was planted in six more, it scored 56% on average and was flagged every time.
 
 ## Limitations
 

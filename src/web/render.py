@@ -456,7 +456,8 @@ def forecasts_page(fc: dict, research_dir: Path) -> str:
                   f'from data through {esc(_d(st["lock_data_date"]))}. Next calls lock {esc(_d(st["next"]))}.')
     else:
         status = (f'<span class="lock preview">{icon("alert", 13)} Preview</span> This week\'s reading, from data through {esc(_d(st["data_date"]))}. '
-                  f'The {esc(st["month"])} calls lock on the next scheduled or manual build.')
+                  + (f'The {esc(st["month"])} calls lock on the next build.' if st.get("started") else
+                     f'The first official calls lock on {esc(_d(st["next"]))}.'))
     _, sections = parse_doc(research_dir / fc["doc"]) if fc.get("doc") else ({}, [])
     method = ""
     if sections:
@@ -467,12 +468,22 @@ def forecasts_page(fc: dict, research_dir: Path) -> str:
                  + "".join(f'<a href="data/{esc(f)}" download>{icon("down", 13)} {esc(lbl)}</a>' for lbl, f in fc.get("downloads", []))
                  + "</div>")
     body = f"""<header class="study-head top"><h1>Sector calls</h1>
-<p class="question">Which sectors should beat the S&amp;P 500 over the next three months? Two separate methods make a call every month, and every result is kept.</p></header>
+<p class="question">Which parts of the stock market should do better than the S&amp;P 500 over the next three months, and which should do worse? Two methods answer every month, and every answer is graded in public.</p></header>
+<section class="section" aria-labelledby="how-h"><h2 id="how-h" class="sr-only">How this page works</h2>
+<div class="explain">
+<article class="card"><h3>What a call is</h3><p>The S&amp;P 500 is made up of 11 sectors, such as technology, energy, and health care. Each month this page ranks them for the next 13 weeks.</p>
+<ul><li>{tier_pill("Overweight")} expected to beat the S&amp;P 500</li><li>{tier_pill("Underweight")} expected to trail it</li><li>{tier_pill("Neutral")} no strong view</li></ul></article>
+<article class="card"><h3>Model: what trends say</h3><p>The model looks at the present. It scores each sector on two things: whether it has been gaining on the S&amp;P 500 (<b>momentum</b>), and whether current moves in interest rates, credit, oil, and Fed liquidity have usually helped or hurt it (<b>macro</b>).</p></article>
+<article class="card"><h3>History: what happened last time</h3><p>History looks at the past. It searches every month since 1955 for the 10 that looked most like today, using rates, inflation, unemployment, oil, and the stock market. Then it checks which sectors led over the next three months.</p></article>
+<article class="card"><h3>How it&rsquo;s graded</h3><p>Calls lock once a month and are saved with a public date stamp. Thirteen weeks later, each one is marked right or wrong against the S&amp;P 500. Wins and losses both stay on this page.</p></article>
+</div>
+{f'<div class="note-box"><strong>Does it work?</strong> {inline_md(fc["testing"])} <a href="#backtest">See the test results</a></div>' if fc.get("testing") else ""}
+</section>
+<section class="section" aria-labelledby="now-h"><div class="section-head"><h2 id="now-h">{esc(st["month"])} calls</h2></div>
 <p class="status-line">{status}</p>
 <div class="verdict">{tag_html("monitor", "This month")}<p>{inline_md(fc["headline"])}</p></div>
 <div class="metrics">{"".join(metric_html(s) for s in fc["stats"])}</div>
-<section class="section" aria-labelledby="calls-h"><div class="section-head"><h2 id="calls-h">The calls</h2>
-<p>Top three sectors Overweight, bottom three Underweight, graded against the S&amp;P 500 after 13 weeks.</p></div>
+<p class="table-lead">Up to three sectors are Overweight and three Underweight in each column. When both columns agree, two different approaches point the same way.</p>
 {calls_table(fc["rows"])}</section>
 <div class="blocks">{"".join(r.block(b) for b in fc["blocks"])}</div>
 {method}
@@ -492,16 +503,29 @@ def _d(x) -> str:
 def calls_strip(c: dict | None) -> str:
     if not c:
         return ""
+
     def names(ts):
-        return ", ".join(config.SECTORS.get(t, t) for t in ts) or "&ndash;"
-    rec = c.get("record")
-    status = "locked" if c.get("locked") else "preview"
-    return f"""<section class="section" aria-labelledby="calls-home-h"><div class="section-head"><h2 id="calls-home-h">Sector calls</h2>
-<p><a href="forecasts.html">{esc(c["month"])} calls ({status}){f", live record {esc(rec)}" if rec else ""}</a></p></div>
+        return ", ".join(config.SECTORS.get(t, t) for t in ts) or "None this month"
+    if c.get("first_lock") is not None:
+        status = f'{c["month"]} preview; the first official calls lock on {_d(c["first_lock"])}'
+    else:
+        status = f'{c["month"]} calls' + ("" if c.get("locked") else " (preview)") + (f', live record {c["record"]}' if c.get("record") else "")
+    note = ""
+    if c.get("hit_m") is not None and c.get("hit_h") is not None:
+        note = (f'In testing since 2006, the model was right {c["hit_m"]:.1%} of the time and history {c["hit_h"]:.1%}'
+                + (". The live record is the real test." if c.get("proven") else
+                   ", about the same as guessing. This is a public experiment to see whether either can do better."))
+    return f"""<section class="section ahead" aria-labelledby="calls-home-h"><div class="section-head"><h2 id="calls-home-h">Looking ahead: sector calls</h2>
+<p>{esc(status)}</p></div>
+<p class="ahead-lede">Most of this site measures where markets are now. This part looks forward. Each month, two methods pick which sectors of the S&amp;P 500 they expect to do best and worst over the next three months, and every call is graded in public.</p>
 <div class="cards two">
-<article class="card"><h3>Model</h3><p>{tier_pill("Overweight")} {names(c["model_ow"])}</p><p>{tier_pill("Underweight")} {names(c["model_uw"])}</p></article>
-<article class="card"><h3>History</h3><p>{tier_pill("Overweight")} {names(c["hist_ow"])}</p><p>{tier_pill("Underweight")} {names(c["hist_uw"])}</p></article>
-</div></section>"""
+<article class="card"><h3>What the model says</h3><p class="card-sub">Based on today&rsquo;s trends: which sectors have momentum, and which usually gain when rates, credit, oil, and Fed liquidity move the way they are now.</p>
+<p>{tier_pill("Overweight")} {names(c["model_ow"])}</p><p>{tier_pill("Underweight")} {names(c["model_uw"])}</p></article>
+<article class="card"><h3>What history says</h3><p class="card-sub">Based on the past: how each sector did after the 10 months since 1955 that looked most like today.</p>
+<p>{tier_pill("Overweight")} {names(c["hist_ow"])}</p><p>{tier_pill("Underweight")} {names(c["hist_uw"])}</p></article>
+</div>
+<p class="ahead-foot"><b>Overweight</b> means expected to beat the S&amp;P 500; <b>Underweight</b> means expected to trail it. {esc(note)} <a href="forecasts.html">How it works, all 11 sectors, and the track record</a></p>
+</section>"""
 
 
 def about_page(text_md: str) -> str:

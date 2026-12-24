@@ -15,6 +15,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import config
+
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "history" / "forecasts.csv"
 COLUMNS = ["book", "issued", "data_date", "target", "name", "call", "score", "horizon_weeks", "due",
@@ -25,6 +27,8 @@ BOOKS = {"sector-model": "Model", "sector-history": "History"}
 
 def lock_enabled() -> bool:
     """Calls are locked only on runs whose ledger gets committed (scheduled or manual builds)."""
+    if today() < pd.Timestamp(config.CALLS_START):
+        return False
     return (os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch")
             or os.environ.get("LOCK_CALLS") == "1")
 

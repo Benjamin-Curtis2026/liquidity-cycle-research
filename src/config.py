@@ -180,6 +180,7 @@ SECTOR_START = "1998-12-01"          # Select Sector SPDR funds launched in Dece
 SECTOR_HORIZON = 13                  # weeks; every call is graded 13 weeks after its data date
 SECTOR_TOP_N = 3                     # top 3 Overweight, bottom 3 Underweight, the rest Neutral
 SECTOR_BACKTEST_START = "2006-01-01"
+CALLS_START = "2027-01-01"           # no call is locked before this date; the first set is January 2027
 MODEL_MOMENTUM = (26, 4)             # relative return from 26 weeks ago to 4 weeks ago
 MODEL_MIN_TRAIN = 156                # weeks of history before a sector's macro fit is used
 ANALOG_K = 10                        # closest historical months used by the History column

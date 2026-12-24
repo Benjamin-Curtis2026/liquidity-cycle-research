@@ -335,6 +335,46 @@ def test_analogs_respect_spacing_and_exclusion():
     assert fwd.at[m, "XLE"] == pytest.approx(want)
 
 
+def test_history_calls_need_the_right_sign():
+    from src import sectors
+    idx = pd.period_range("2001-01", periods=6, freq="M")
+    vals = {"XLK": .05, "XLV": .01, "XLI": -.01, "XLF": -.02, "XLB": -.03, "XLU": -.04, "XLP": -.05, "XLE": -.06}
+    fwd = pd.DataFrame({k: [v] * 6 for k, v in vals.items()}, index=idx)
+    t = sectors.analog_forecast(pd.DataFrame({"distance": range(6)}, index=idx), fwd)["tier"]
+    assert t["XLK"] == t["XLV"] == "Overweight" and t["XLI"] == "Neutral"      # third best, but it still lagged
+    assert (t[["XLU", "XLP", "XLE"]] == "Underweight").all()
+
+
+def test_call_stats_counts_edge_and_random_range():
+    from src import sectors
+    rng = np.random.default_rng(1)
+    rows = []
+    for d in pd.date_range("2006-01-06", periods=120, freq="4W"):
+        ex = rng.normal(0, .05, 9)
+        for i, tier in enumerate(["Overweight"] * 3 + ["Neutral"] * 3 + ["Underweight"] * 3):
+            rows.append({"date": d, "ticker": f"S{i}", "tier": tier, "excess": ex[i]})
+    df = pd.DataFrame(rows)
+    st = sectors.call_stats(df)
+    hand = sum((r["excess"] > 0) if r["tier"] == "Overweight" else (r["excess"] < 0) for r in rows if r["tier"] != "Neutral")
+    assert st["calls"] == 720 and st["wins"] == hand and 0.45 < st["rand_lo"] < 0.5 < st["rand_hi"] < 0.55
+    assert sectors.backtest_result(st) == "No clear edge"
+    skill = df.assign(excess=df["excess"] + df["tier"].map({"Overweight": .03, "Neutral": 0, "Underweight": -.03}))
+    assert sectors.backtest_result(sectors.call_stats(skill)) == "Beats random picks"
+    assert sectors.call_stats(df, df)["calls"] == 720
+    perfect = df.assign(score=df["excess"])
+    assert sectors.call_stats(perfect)["rank"] == pytest.approx(1.0)
+
+
+def test_no_calls_lock_before_the_start_date(monkeypatch):
+    from src import forecasts as fx
+    monkeypatch.setenv("LOCK_CALLS", "1")
+    monkeypatch.setattr(config, "CALLS_START", "2027-01-01")
+    monkeypatch.setattr(fx, "today", lambda: pd.Timestamp("2026-12-28"))
+    assert not fx.lock_enabled()
+    monkeypatch.setattr(fx, "today", lambda: pd.Timestamp("2027-01-04"))
+    assert fx.lock_enabled()
+
+
 def test_ledger_grades_once_and_never_changes():
     from src import forecasts as fx
     idx = pd.date_range("2026-01-02", periods=20, freq="W-FRI")
@@ -370,6 +410,7 @@ def test_full_build(tmp_path, monkeypatch):
     monkeypatch.setattr(data, "load_sector_inputs", synthetic_sector_inputs)
     monkeypatch.setattr(forecasts, "LEDGER", tmp_path / "history" / "forecasts.csv")
     monkeypatch.setenv("LOCK_CALLS", "1")
+    monkeypatch.setattr(config, "CALLS_START", "2020-01-01")
     monkeypatch.setattr(snapshot, "HISTORY", tmp_path / "history" / "weekly.csv")
     monkeypatch.setattr(run_all, "OUT", tmp_path / "site")
     monkeypatch.setattr(run_all, "TABLES", tmp_path / "site" / "data")
@@ -384,7 +425,7 @@ def test_full_build(tmp_path, monkeypatch):
     assert (tmp_path / "history" / "weekly.csv").exists()
     index = (out / "index.html").read_text()
     fc = (out / "forecasts.html").read_text()
-    assert "Locked" in fc and "Track record" in fc and "Backtest results" in fc and 'href="forecasts.html"' in index
+    assert "Locked" in fc and "Track record" in fc and "Test results" in fc and "What a call is" in fc and "Looking ahead" in index and 'href="forecasts.html"' in index
     ledger = pd.read_csv(tmp_path / "history" / "forecasts.csv")
     assert set(ledger["book"]) == {"sector-model", "sector-history"} and ledger["result"].isna().all()
     assert "This week" in index and 'role="tablist"' in index and "What changed" in index

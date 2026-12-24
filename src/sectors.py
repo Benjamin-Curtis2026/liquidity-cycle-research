@@ -248,6 +248,8 @@ def analog_forecast(analogs: pd.DataFrame, fwd: pd.DataFrame, min_n: int = 5) ->
     df = pd.DataFrame({"mean": f.mean(), "beat": (f > 0).sum(), "n": f.notna().sum()})
     df.loc[df["n"] < min_n, "mean"] = np.nan
     df["tier"] = assign_tiers(df["mean"])
+    # A top-three sector that still lagged the market on average is not a reason to expect it to beat the market
+    df.loc[((df["tier"] == "Overweight") & (df["mean"] <= 0)) | ((df["tier"] == "Underweight") & (df["mean"] >= 0)), "tier"] = "Neutral"
     df["name"] = [config.SECTORS.get(t, t) for t in df.index]
     return df.sort_values("mean", ascending=False)
 
@@ -276,62 +278,87 @@ def call_dates(W: pd.DataFrame, start: str, h: int = config.SECTOR_HORIZON) -> l
     return [d for d in firsts if d <= last_ok]
 
 
-def call_stats(calls: pd.DataFrame, step: int = 3) -> dict:
-    """Hit rates and the Overweight-minus-Underweight spread; the t-test uses non-overlapping dates."""
+def hac_pvalue(x: pd.Series, lag: int = 3) -> float:
+    """Two-sided p-value that the mean is zero, with Newey-West errors for overlapping outcomes.
+
+    Calls are monthly but each is held 13 weeks, so neighboring months share returns.
+    """
+    v = np.asarray(x, dtype=float)
+    v = v[~np.isnan(v)]
+    n = len(v)
+    if n < 24:
+        return np.nan
+    e = v - v.mean()
+    s2 = e @ e / n
+    for k in range(1, lag + 1):
+        s2 += 2 * (1 - k / (lag + 1)) * (e[k:] @ e[:-k]) / n
+    if s2 <= 0:
+        return np.nan
+    return float(2 * stats.t.sf(abs(v.mean() / np.sqrt(s2 / n)), n - 1))
+
+
+def random_hit_range(g: pd.DataFrame, draws: int = 2000, seed: int = 0) -> tuple[float, float]:
+    """The range that holds 95% of hit rates when the same number of calls is dealt to random sectors each month."""
+    rng = np.random.default_rng(seed)
+    wins, total = np.zeros(draws), 0
+    for _, x in g.groupby("date"):
+        k1, k2 = int((x["tier"] == "Overweight").sum()), int((x["tier"] == "Underweight").sum())
+        if not k1 + k2:
+            continue
+        ex = x["excess"].to_numpy()
+        order = np.argsort(rng.random((draws, len(ex))), axis=1)
+        wins += (ex[order[:, :k1]] > 0).sum(axis=1) + (ex[order[:, k1:k1 + k2]] < 0).sum(axis=1)
+        total += k1 + k2
+    if not total:
+        return np.nan, np.nan
+    lo, hi = np.quantile(wins / total, [0.025, 0.975])
+    return float(lo), float(hi)
+
+
+def rank_score(g: pd.DataFrame) -> float:
+    """Average monthly rank correlation between the scores and what the sectors then did.
+
+    0 is no skill and 1 is a perfect ranking. It uses every sector, not just the six called, and does
+    not depend on the benchmark, so it is a stricter check than the share of calls that were right.
+    """
+    x = g.dropna(subset=["score", "excess"]) if "score" in g else g.iloc[0:0]
+    ics = [d["score"].rank().corr(d["excess"].rank()) for _, d in x.groupby("date") if len(d) >= 7]
+    return float(np.nanmean(ics)) if ics else np.nan
+
+
+def call_stats(calls: pd.DataFrame, both: pd.DataFrame | None = None) -> dict:
+    """Hit rate, what random picks would score, and the average edge per call.
+
+    The edge is the sector's return minus the S&P 500's on Overweight calls and the reverse on
+    Underweight calls, averaged within each month and then across months. With `both`, only calls
+    where the two methods agree are counted.
+    """
     g = calls.dropna(subset=["excess", "tier"])
-    ow, uw = g[g["tier"] == "Overweight"], g[g["tier"] == "Underweight"]
-    n = len(ow) + len(uw)
-    if n == 0:
+    if both is not None:
+        if both.empty or g.empty:
+            return {}
+        j = g.merge(both[["date", "ticker", "tier"]], on=["date", "ticker"], suffixes=("", "_b")).dropna(subset=["tier_b"])
+        g = j.assign(tier=j["tier"].where(j["tier"] == j["tier_b"], "Neutral"))
+    c = g[g["tier"].isin(["Overweight", "Underweight"])]
+    if c.empty:
         return {}
-    wins = int((ow["excess"] > 0).sum() + (uw["excess"] < 0).sum())
-    spread = (g.groupby("date").apply(lambda x: x.loc[x["tier"] == "Overweight", "excess"].mean()
-                                      - x.loc[x["tier"] == "Underweight", "excess"].mean(), include_groups=False)
-              .dropna())
-    nonover = spread.iloc[::step]
-    p = float(stats.ttest_1samp(nonover, 0.0).pvalue) if len(nonover) > 5 else np.nan
-    return {
-        "dates": int(spread.size), "calls": n, "wins": wins, "losses": n - wins, "hit": wins / n,
-        "ow_hit": float((ow["excess"] > 0).mean()), "uw_hit": float((uw["excess"] < 0).mean()),
-        "base_ow": float((g["excess"] > 0).mean()), "base_uw": float((g["excess"] < 0).mean()),
-        "ow_excess": float(ow["excess"].mean()), "uw_excess": float(uw["excess"].mean()),
-        "spread": float(spread.mean()), "p": p, "n_test": int(nonover.size),
-        "first": g["date"].min(), "last": g["date"].max(),
-    }
-
-
-def agreement_stats(a: pd.DataFrame, b: pd.DataFrame, step: int = 3) -> dict:
-    """Backtest of only the calls where both methods gave the same Overweight or Underweight."""
-    if a.empty or b.empty:
-        return {}
-    j = a.merge(b[["date", "ticker", "tier"]], on=["date", "ticker"], suffixes=("", "_b")).dropna(subset=["excess", "tier", "tier_b"])
-    g = j[(j["tier"] == j["tier_b"]) & (j["tier"] != "Neutral")]
-    if g.empty:
-        return {}
-    ow, uw = g[g["tier"] == "Overweight"], g[g["tier"] == "Underweight"]
-    signed = g["excess"].where(g["tier"] == "Overweight", -g["excess"])
-    by_date = signed.groupby(g["date"]).mean()
-    keep, last = [], None                         # dates at least `step` months apart
-    for d in by_date.index:
-        k = d.to_period("M").ordinal
-        if last is None or k - last >= step:
-            keep.append(d)
-            last = k
-    p = float(stats.ttest_1samp(by_date[keep], 0.0).pvalue) if len(keep) > 5 else np.nan
+    signed = c["excess"].where(c["tier"] == "Overweight", -c["excess"])
+    monthly = signed.groupby(c["date"]).mean().sort_index()
     wins = int((signed > 0).sum())
-    return {"dates": int(by_date.size), "calls": len(g), "wins": wins, "losses": len(g) - wins, "hit": wins / len(g),
-            "ow_hit": float((ow["excess"] > 0).mean()) if len(ow) else np.nan,
-            "uw_hit": float((uw["excess"] < 0).mean()) if len(uw) else np.nan,
-            "base_ow": float((j["excess"] > 0).mean()), "base_uw": float((j["excess"] < 0).mean()),
-            "spread": float(ow["excess"].mean() - uw["excess"].mean()) if len(ow) and len(uw) else np.nan,
-            "p": p, "n_test": len(keep), "first": g["date"].min(), "last": g["date"].max()}
+    lo, hi = random_hit_range(g)
+    return {"dates": int(monthly.size), "calls": len(c), "wins": wins, "losses": len(c) - wins, "hit": wins / len(c),
+            "rand_lo": lo, "rand_hi": hi, "edge": float(monthly.mean()), "p": hac_pvalue(monthly),
+            "rank": rank_score(g) if both is None else np.nan,
+            "first": c["date"].min(), "last": c["date"].max()}
 
 
-def verdict_tone(st: dict) -> str:
-    if not st:
-        return "unavailable"
-    if st["spread"] > 0 and st["p"] < 0.05:
-        return "supported"
-    return "mixed" if st["spread"] > 0 else "rejected"
+def backtest_result(st: dict) -> str:
+    """Plain-language result: an edge has to be statistically distinguishable from zero to count."""
+    if not st or np.isnan(st["p"]):
+        return "Not enough data"
+    if st["p"] < 0.05:
+        return "Beats random picks" if st["edge"] > 0 else "Worse than random picks"
+    return "No clear edge"
 
 
 def cohort_curve(calls: pd.DataFrame, W: pd.DataFrame, h: int = config.SECTOR_HORIZON) -> pd.Series:
@@ -401,7 +428,7 @@ def run(inputs: dict) -> dict:
             fc = analog_forecast(find_analogs(X, c, valid), fwd_m)
             for tk, r in fc.iterrows():
                 rows_l.append({"date": c.to_timestamp(how="end").normalize(), "ticker": tk, "tier": r["tier"],
-                               "excess": fwd_m.at[c, tk]})
+                               "score": r["mean"], "excess": fwd_m.at[c, tk]})
     bt_long = pd.DataFrame(rows_l)
 
     out.update({
@@ -409,7 +436,7 @@ def run(inputs: dict) -> dict:
         "st_model": call_stats(bt_model) if len(bt_model) else {},
         "st_hist": call_stats(bt_hist) if len(bt_hist) else {},
         "st_long": call_stats(bt_long) if len(bt_long) else {},
-        "st_both": agreement_stats(bt_model, bt_hist),
+        "st_both": call_stats(bt_model, bt_hist) if len(bt_model) and len(bt_hist) else {},
         "curve_model": cohort_curve(bt_model, W) if len(bt_model) else pd.Series(dtype=float),
         "curve_hist": cohort_curve(bt_hist, W) if len(bt_hist) else pd.Series(dtype=float),
     })
