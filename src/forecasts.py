@@ -22,7 +22,7 @@ LEDGER = ROOT / "history" / "forecasts.csv"
 COLUMNS = ["book", "issued", "data_date", "target", "name", "call", "score", "horizon_weeks", "due",
            "benchmark", "detail", "graded", "ret", "bench_ret", "excess", "result"]
 GRADED_CALLS = ("Overweight", "Underweight")
-BOOKS = {"sector-model": "Model", "sector-history": "History"}
+BOOKS = {"sector-model": "Model", "sector-history": "History", "housing-price": "Home prices", "housing-rate": "Mortgage rate"}
 
 
 def lock_enabled() -> bool:
@@ -60,6 +60,27 @@ def issued_in_month(df: pd.DataFrame, book: str, when: pd.Timestamp) -> pd.DataF
         return df
     m = when.strftime("%Y-%m")
     return df[(df["book"] == book) & (df["issued"].str[:7] == m)]
+
+
+def issued_in_quarter(df: pd.DataFrame, books, when: pd.Timestamp) -> pd.DataFrame:
+    if df.empty:
+        return df
+    q = when.to_period("Q")
+    return df[df["book"].isin(list(books)) & (pd.to_datetime(df["issued"]).dt.to_period("Q") == q)]
+
+
+def append(df: pd.DataFrame, rows: list[dict]) -> pd.DataFrame:
+    if not rows:
+        return df
+    new = pd.DataFrame(rows).reindex(columns=COLUMNS).fillna("")
+    return new if df.empty else pd.concat([df, new], ignore_index=True)
+
+
+def current(ctx: dict) -> pd.DataFrame:
+    """The ledger as it stands in this build, shared by every page that adds or grades calls."""
+    if "ledger" not in ctx:
+        ctx["ledger"] = load()
+    return ctx["ledger"]
 
 
 def issue(df: pd.DataFrame, book: str, calls: pd.DataFrame, data_date: pd.Timestamp, when: pd.Timestamp,

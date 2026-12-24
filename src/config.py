@@ -203,6 +203,24 @@ SECTOR_FRED = {
     "CPIAUCSL": "1950-01-01", "UNRATE": "1950-01-01", "WTISPLC": "1950-01-01",
 }
 
+# ---------------------------------------------------------------------------
+# Housing outlook (forecasts page)
+# ---------------------------------------------------------------------------
+# FHFA all-transactions house price indexes (quarterly, not seasonally adjusted)
+HOUSING_METROS = {
+    "SAT": ("San Antonio", "ATNHPIUS41700Q"),
+    "AUS": ("Austin", "ATNHPIUS12420Q"),
+    "DAL": ("Dallas", "ATNHPIUS19124Q"),
+}
+HOUSING_RATE = "MORTGAGE30US"        # Freddie Mac 30-year fixed average, weekly since 1971
+HOUSING_TREASURY = "DGS10"
+HOUSING_HORIZON = 2                  # quarters past the last published index: the quarter now starting
+HOUSING_TEST_START = "1990Q1"        # first quarter forecast in testing
+HOUSING_SPLIT = "2006Q1"             # methods are chosen on earlier quarters and scored once on later ones
+HOUSING_RANGE = 0.80                 # share of past misses the likely range is built to hold
+HOUSING_FLAT = 0.01                  # yearly growth within 1 point of zero is called Flat
+RATE_WINDOW = 520                    # weeks of past 13-week moves behind the mortgage-rate range
+
 LEVEL_CONFLUENCE_TOL = 0.025         # levels within 2.5% of each other are "confluent"
 VOLUME_PROFILE_DAYS = 730            # calendar-day lookback for the volume profile
 FIB_LOOKBACK_WEEKS = 104

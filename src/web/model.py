@@ -88,6 +88,11 @@ def Html(html: str) -> dict:
     return {"type": "html", "html": html}
 
 
+def More(title: str, *blocks) -> dict:
+    """A closed section the reader opens for detail."""
+    return {"type": "more", "title": title, "items": [b for b in blocks if b]}
+
+
 @dataclass
 class Study:
     key: str

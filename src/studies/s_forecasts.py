@@ -6,10 +6,10 @@ import logging
 import numpy as np
 import pandas as pd
 
-from .. import config, data, fmt, forecasts, sectors
+from .. import config, fmt, forecasts, sectors
 from ..web import charts as C
 from ..web.model import H2, Chart, P, Row, Stat, Table, Tbl
-from .common import save
+from .common import save, sector_inputs
 
 log = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ def _calls_from(df: pd.DataFrame, book: str, month_rows: pd.DataFrame, now: pd.D
 
 
 def sector_calls(ctx) -> dict:
-    inputs = data.load_sector_inputs()
+    inputs = sector_inputs(ctx)
     res = sectors.run(inputs)
     W, t, today = res["W"], res["t"], forecasts.today()
     mnow, hnow = res["model_now"], res["history_now"]
@@ -81,13 +81,15 @@ def sector_calls(ctx) -> dict:
                           f"{fmt.pct(r['mean'])} avg, beat the market in {int(r['beat'])} of {int(r['n'])}" for _, r in hnow.iterrows()]
 
     # Ledger: grade what is due, lock this month's calls on committed runs
-    ledger = forecasts.grade(forecasts.load(), W, today)
+    ledger = forecasts.grade(forecasts.current(ctx), W, today)
     if forecasts.lock_enabled():
         if forecasts.issued_in_month(ledger, BOOK_MODEL, today).empty and not mnow.empty:
             ledger = forecasts.issue(ledger, BOOK_MODEL, mnow, t, today, sectors.BENCH, config.SECTOR_HORIZON, "score")
         if forecasts.issued_in_month(ledger, BOOK_HIST, today).empty and not hnow.empty and res["source"] == "french":
             ledger = forecasts.issue(ledger, BOOK_HIST, hnow, t, today, sectors.BENCH, config.SECTOR_HORIZON, "mean")
         forecasts.save(ledger)
+    ctx["ledger"] = ledger
+    ledger = ledger[ledger["book"].isin([BOOK_MODEL, BOOK_HIST])] if not ledger.empty else ledger
     month_rows = ledger[ledger["issued"].str[:7] == today.strftime("%Y-%m")] if not ledger.empty else ledger
     m_calls, m_locked = _calls_from(ledger, BOOK_MODEL, month_rows, mnow, "score")
     h_calls, h_locked = _calls_from(ledger, BOOK_HIST, month_rows, hnow, "mean")
@@ -265,6 +267,8 @@ def sector_calls(ctx) -> dict:
                  f"The two methods landing on nearly the same number doesn't mean they make the same calls: they agreed on only {st_agree:.0%} of them."
                  if st_m and st_h and abs(st_m["hit"] - 0.5) < 0.03 and abs(st_h["hit"] - 0.5) < 0.03 else
                  "Each call is a yes-or-no question: did the sector beat the S&P 500? Guessing scores about 50%, so that is the number to beat.")]
+    blocks.append(P("**Can it be improved?** I tested seven well-known signals on nearly a century of data. The best one worked for decades, then faded. "
+                    "[Does sector momentum still work?](research/sector-momentum.html)"))
     if bt_rows:
         blocks.append(Tbl(Table(["Method", "Period", "Calls", "Right", "Random picks", "Average edge per call", "p-value", "Ranking score", "Result"],
                                 bt_rows, title="Test results", text_cols=(0, 1, 8), sortable=False,
@@ -286,8 +290,7 @@ def sector_calls(ctx) -> dict:
         save(ctx, bt, "sector_backtest_calls.csv")
     if len(an):
         save(ctx, an.assign(month=[str(m) for m in an.index]).reset_index(drop=True), "sector_analogs.csv")
-    ledger_out = ledger if not ledger.empty else pd.DataFrame(columns=forecasts.COLUMNS)
-    save(ctx, ledger_out, "forecasts.csv")
+    save(ctx, ctx["ledger"].reindex(columns=forecasts.COLUMNS), "forecasts.csv")
 
     # Home page and weekly snapshot
     m_ow = list(m_calls.index[m_calls["tier"] == "Overweight"])

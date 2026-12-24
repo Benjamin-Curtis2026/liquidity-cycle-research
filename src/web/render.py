@@ -11,7 +11,7 @@ from pathlib import Path
 import markdown as md
 import pandas as pd
 
-from .. import config
+from .. import config, fmt
 from .model import TOPICS, Stat, Study, Table
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -194,6 +194,9 @@ class Renderer:
             return self.table(b["table"])
         if t == "row":
             return '<div class="row2">' + "".join(self.block(x) for x in b["items"]) + "</div>"
+        if t == "more":
+            return (f'<details class="acc"><summary>{esc(b["title"])}</summary><div class="acc-body blocks">'
+                    + "".join(self.block(x) for x in b["items"]) + "</div></details>")
         if t == "html":
             return b["html"]
         return ""
@@ -329,7 +332,7 @@ def home_page(home: dict, studies: list[Study]) -> str:
 <section class="section" aria-labelledby="wk-h"><div class="section-head"><h2 id="wk-h">This week</h2><p>Select a card for the full study.</p></div>
 <div class="metrics">{metrics}</div></section>
 {changes}
-{calls_strip(home.get("calls"))}
+{calls_strip(home.get("calls"), home.get("housing"))}
 <section class="section" aria-labelledby="mon-h"><div class="section-head"><h2 id="mon-h">Monitor</h2><p>Hover for values; use the range buttons to zoom.</p></div>
 <div class="tabs" role="tablist" aria-label="Monitor topics">{"".join(tabs)}</div>
 {"".join(panels)}</section>
@@ -423,7 +426,88 @@ def tools_page(fed_specs: list[dict], heat_spec: dict | None, years: list[int], 
     return page("Tools", body, "", "tools", path="tools.html", scripts=("echarts", "lwc"))
 
 
-TIER_CLASS = {"Overweight": "ow", "Underweight": "uw", "Neutral": "nt"}
+TIER_CLASS = {"Overweight": "ow", "Underweight": "uw", "Neutral": "nt", "Rising": "ow", "Falling": "uw", "Flat": "nt"}
+FORECAST_PAGES = [("Sectors", "forecasts.html", "sectors"), ("Housing", "housing.html", "housing")]
+
+
+def forecast_tabs(active: str) -> str:
+    return ('<nav class="subtabs" aria-label="Forecasts">'
+            + "".join(f'<a href="{href}"{" aria-current=" + chr(34) + "page" + chr(34) if key == active else ""}>{esc(label)}</a>'
+                      for label, href, key in FORECAST_PAGES) + "</nav>")
+
+
+def range_bar(lo: float, hi: float, at: float, axis: tuple[float, float], label: str, zero: bool = False) -> str:
+    """A likely range as a bar, with a dot at the forecast."""
+    a, b = axis
+    pos = lambda v: f"{100 * (min(max(v, a), b) - a) / (b - a):.1f}%"  # noqa: E731
+    mark = f'<i class="rng-zero" style="left:{pos(0)}"></i>' if zero else ""
+    return (f'<span class="rng" role="img" aria-label="{esc(label)}">{mark}'
+            f'<i class="rng-bar" style="left:{pos(lo)};right:calc(100% - {pos(hi)})"></i><i class="rng-dot" style="left:{pos(at)}"></i></span>')
+
+
+def method_section(doc: str | None, research_dir: Path) -> str:
+    _, sections = parse_doc(research_dir / doc) if doc else ({}, [])
+    if not sections:
+        return ""
+    return ('<section class="method" aria-labelledby="method-h"><h2 id="method-h">Methodology and sources</h2>'
+            + "".join(f'<details class="acc"><summary>{esc(t)}</summary><div class="prose">{c}</div></details>' for t, c in sections)
+            + "</section>")
+
+
+def detail_section(blocks_html: str, doc: str | None, research_dir: Path) -> str:
+    """Everything past the main answer, closed by default, with the whole methodology in a single section."""
+    _, sections = parse_doc(research_dir / doc) if doc else ({}, [])
+    method = ""
+    if sections:
+        method = ('<details class="acc"><summary>Methodology, limitations, and sources</summary><div class="prose">'
+                  + "".join(f"<h3>{esc(t)}</h3>{c}" for t, c in sections) + "</div></details>")
+    return f'<section class="method" aria-labelledby="method-h"><h2 id="method-h">More detail</h2>{blocks_html}{method}</section>'
+
+
+def downloads_html(items) -> str:
+    return ('<div class="downloads" aria-label="Downloads">'
+            + "".join(f'<a href="data/{esc(f)}" download>{icon("down", 13)} {esc(lbl)}</a>' for lbl, f in items) + "</div>")
+
+
+def _signed(v: float) -> str:
+    return fmt.pct(v, 1)
+
+
+def housing_page(h: dict, research_dir: Path) -> str:
+    r, st, rate = Renderer(), h["status"], h["rate"]
+    if st["locked"]:
+        status = (f'<span class="lock">{icon("supported", 13)} Locked</span> Forecasts for {esc(st["due"])}, made {esc(_d(st["issued"]))}. '
+                  f'The next set locks {esc(_d(st["next"]))}.')
+    else:
+        status = (f'<span class="lock preview">{icon("alert", 13)} Preview</span> Today\'s reading. '
+                  + ("The next set" if st["started"] else "The first official set") + f' locks on {esc(_d(st["next"]))}.')
+    lim = 1.1 * max(max(abs(c["lo"]), abs(c["hi"])) for c in h["cities"])
+    rows = "".join(
+        f'<tr><th scope="row" class="txt">{esc(c["name"])}</th><td class="txt">{tier_pill(c["call"])}</td>'
+        f'<td class="big">{_signed(c["forecast"])}</td>'
+        f'<td class="rng-cell">{range_bar(c["lo"], c["hi"], c["forecast"], (-lim, lim), f"Likely range {_signed(c["lo"])} to {_signed(c["hi"])}", True)}'
+        f'<span class="cell-sub">{_signed(c["lo"])} to {_signed(c["hi"])}</span></td></tr>' for c in h["cities"])
+    pad = 0.35 * (rate["hi"] - rate["lo"])
+    body = f"""{forecast_tabs("housing")}
+<header class="study-head top"><h1>Housing outlook</h1>
+<p class="question">Where are home prices in San Antonio, Austin, and Dallas headed, and where could mortgage rates be in three months?</p></header>
+<p class="status-line">{status}</p>
+<div class="verdict"><p>{inline_md(h["headline"])}</p></div>
+<div class="outlook">
+<article class="card"><h3>Yearly home-price growth, {esc(st["due"])}</h3>
+<table class="outlook-t"><thead><tr><th scope="col" class="txt">City</th><th scope="col" class="txt">Call</th><th scope="col">Forecast</th><th scope="col">Likely range</th></tr></thead><tbody>{rows}</tbody></table></article>
+<article class="card"><h3>30-year mortgage rate, {esc(_d(rate["due"]))}</h3>
+<p class="rate-now">{rate["now"]:.2f}%<span>on {esc(_d(rate["date"]))}</span></p>
+{range_bar(rate["lo"], rate["hi"], rate["now"], (rate["lo"] - pad, rate["hi"] + pad), f"Likely range {rate['lo']:.2f}% to {rate['hi']:.2f}%")}
+<p class="cell-sub">Likely between <b>{rate["lo"]:.2f}%</b> and <b>{rate["hi"]:.2f}%</b>. No up-or-down call: nothing I tested reliably beat assuming rates stay put.</p></article>
+</div>
+<div class="note-box"><strong>How it works.</strong> Home prices tend to keep doing what they have been doing, so the forecast is that the past year&rsquo;s pace continues. The dot is that forecast. The bar is the likely range: 80% of past misses were smaller than that.</div>
+<div class="blocks">{r.block(h["charts"])}</div>
+{detail_section("".join(r.block(b) for b in h["details"]), h.get("doc"), research_dir)}
+{downloads_html(h["downloads"])}
+<p class="fine">For research and education. Not financial, real estate, or lending advice.</p>"""
+    return page("Housing outlook", body, "", "forecasts", path="housing.html",
+                description="Quarterly forecasts for San Antonio, Austin, and Dallas home prices and the 30-year mortgage rate, with a public track record.")
 
 
 def tier_pill(tier: str | None) -> str:
@@ -458,16 +542,9 @@ def forecasts_page(fc: dict, research_dir: Path) -> str:
         status = (f'<span class="lock preview">{icon("alert", 13)} Preview</span> This week\'s reading, from data through {esc(_d(st["data_date"]))}. '
                   + (f'The {esc(st["month"])} calls lock on the next build.' if st.get("started") else
                      f'The first official calls lock on {esc(_d(st["next"]))}.'))
-    _, sections = parse_doc(research_dir / fc["doc"]) if fc.get("doc") else ({}, [])
-    method = ""
-    if sections:
-        method = ('<section class="method" aria-labelledby="method-h"><h2 id="method-h">Methodology and sources</h2>'
-                  + "".join(f'<details class="acc"><summary>{esc(t)}</summary><div class="prose">{c}</div></details>'
-                            for t, c in sections) + "</section>")
-    downloads = ('<div class="downloads" aria-label="Downloads">'
-                 + "".join(f'<a href="data/{esc(f)}" download>{icon("down", 13)} {esc(lbl)}</a>' for lbl, f in fc.get("downloads", []))
-                 + "</div>")
-    body = f"""<header class="study-head top"><h1>Sector calls</h1>
+    method, downloads = method_section(fc.get("doc"), research_dir), downloads_html(fc.get("downloads", []))
+    body = f"""{forecast_tabs("sectors")}
+<header class="study-head top"><h1>Sector calls</h1>
 <p class="question">Which parts of the stock market should do better than the S&amp;P 500 over the next three months, and which should do worse? Two methods answer every month, and every answer is graded in public.</p></header>
 <section class="section" aria-labelledby="how-h"><h2 id="how-h" class="sr-only">How this page works</h2>
 <div class="explain">
@@ -500,31 +577,40 @@ def _d(x) -> str:
     return f"{ts:%b} {ts.day}, {ts:%Y}"
 
 
-def calls_strip(c: dict | None) -> str:
-    if not c:
-        return ""
-
+def sector_card(c: dict) -> str:
     def names(ts):
-        return ", ".join(config.SECTORS.get(t, t) for t in ts) or "None this month"
-    if c.get("first_lock") is not None:
-        status = f'{c["month"]} preview; the first official calls lock on {_d(c["first_lock"])}'
-    else:
-        status = f'{c["month"]} calls' + ("" if c.get("locked") else " (preview)") + (f', live record {c["record"]}' if c.get("record") else "")
+        return ", ".join(config.SECTORS.get(t, t) for t in ts) or "None"
     note = ""
     if c.get("hit_m") is not None and c.get("hit_h") is not None:
-        note = (f'In testing since 2006, the model was right {c["hit_m"]:.1%} of the time and history {c["hit_h"]:.1%}'
-                + (". The live record is the real test." if c.get("proven") else
-                   ", about the same as guessing. This is a public experiment to see whether either can do better."))
-    return f"""<section class="section ahead" aria-labelledby="calls-home-h"><div class="section-head"><h2 id="calls-home-h">Looking ahead: sector calls</h2>
+        note = (f' In testing, the two methods were right {c["hit_m"]:.1%} and {c["hit_h"]:.1%} of the time'
+                + ("." if c.get("proven") else ", about the same as guessing."))
+    return f"""<article class="card"><h3>Stock sectors</h3><p class="card-sub">Which parts of the S&amp;P 500 should beat or trail the index</p>
+<table class="mini"><thead><tr><td></td><th scope="col">Expected to beat it</th><th scope="col">Expected to trail it</th></tr></thead><tbody>
+<tr><th scope="row">Model</th><td>{names(c["model_ow"])}</td><td>{names(c["model_uw"])}</td></tr>
+<tr><th scope="row">History</th><td>{names(c["hist_ow"])}</td><td>{names(c["hist_uw"])}</td></tr></tbody></table>
+<p class="card-foot">Model reads today&rsquo;s trends; History looks at the 10 most similar months since 1955.{esc(note)}</p>
+<a class="more-link" href="forecasts.html">All 11 sectors</a></article>"""
+
+
+def housing_card(h: dict) -> str:
+    rate = h["rate"]
+    rows = "".join(f'<tr><th scope="row">{esc(c["name"])}</th><td>{tier_pill(c["call"])}</td><td class="n">{_signed(c["forecast"])}</td>'
+                   f'<td class="n">{_signed(c["lo"])} to {_signed(c["hi"])}</td></tr>' for c in h["cities"])
+    return f"""<article class="card"><h3>Texas housing</h3><p class="card-sub">Yearly home-price growth, {esc(h["due"])}</p>
+<table class="mini"><thead><tr><td></td><th scope="col">Call</th><th scope="col" class="n">Forecast</th><th scope="col" class="n">Likely range</th></tr></thead><tbody>{rows}</tbody></table>
+<p class="card-foot">Mortgage rates are likely to stay between {rate["lo"]:.1f}% and {rate["hi"]:.1f}% over the next three months (now {rate["now"]:.2f}%).</p>
+<a class="more-link" href="housing.html">Full housing outlook</a></article>"""
+
+
+def calls_strip(calls: dict | None, housing: dict | None = None) -> str:
+    cards = (sector_card(calls) if calls else "") + (housing_card(housing) if housing else "")
+    if not cards:
+        return ""
+    first = (calls or {}).get("first_lock")
+    status = f"Preview; the first official forecasts lock {_d(first)}" if first is not None else "Locked in public, then graded"
+    return f"""<section class="section ahead" aria-labelledby="calls-home-h"><div class="section-head"><h2 id="calls-home-h">Looking ahead</h2>
 <p>{esc(status)}</p></div>
-<p class="ahead-lede">Most of this site measures where markets are now. This part looks forward. Each month, two methods pick which sectors of the S&amp;P 500 they expect to do best and worst over the next three months, and every call is graded in public.</p>
-<div class="cards two">
-<article class="card"><h3>What the model says</h3><p class="card-sub">Based on today&rsquo;s trends: which sectors have momentum, and which usually gain when rates, credit, oil, and Fed liquidity move the way they are now.</p>
-<p>{tier_pill("Overweight")} {names(c["model_ow"])}</p><p>{tier_pill("Underweight")} {names(c["model_uw"])}</p></article>
-<article class="card"><h3>What history says</h3><p class="card-sub">Based on the past: how each sector did after the 10 months since 1955 that looked most like today.</p>
-<p>{tier_pill("Overweight")} {names(c["hist_ow"])}</p><p>{tier_pill("Underweight")} {names(c["hist_uw"])}</p></article>
-</div>
-<p class="ahead-foot"><b>Overweight</b> means expected to beat the S&amp;P 500; <b>Underweight</b> means expected to trail it. {esc(note)} <a href="forecasts.html">How it works, all 11 sectors, and the track record</a></p>
+<div class="ahead-cards">{cards}</div>
 </section>"""
 
 

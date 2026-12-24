@@ -252,3 +252,14 @@ def load_sector_inputs() -> dict:
         except Exception as err:  # noqa: BLE001
             log.error("French %s unavailable: %s", name, err)
     return {"prices": prices, "fred": fred, "french": french}
+
+
+def load_housing_inputs() -> dict:
+    """Metro house price indexes by quarter, the weekly mortgage rate, and the 10-year Treasury yield."""
+    prices = {}
+    for key, (_, sid) in config.HOUSING_METROS.items():
+        s = fred_series(sid, "1975-01-01")
+        s.index = s.index.to_period("Q")
+        prices[key] = s
+    return {"prices": prices, "mortgage": fred_series(config.HOUSING_RATE, "1971-01-01"),
+            "treasury": fred_series(config.HOUSING_TREASURY, "1971-01-01")}

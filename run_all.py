@@ -13,7 +13,7 @@ from pathlib import Path
 
 from src import backtest, config, data, explorer, liquidity, snapshot
 from src import technicals as tech
-from src.studies import s_crypto, s_equities, s_fed, s_forecasts, s_liquidity, s_risk, s_trend
+from src.studies import s_crypto, s_equities, s_fed, s_forecasts, s_housing, s_liquidity, s_momentum, s_risk, s_trend
 from src.web import render
 from src.web.model import Stat, Study, Verdict
 
@@ -34,6 +34,7 @@ BUILDERS = [
     (s_trend.ma_retracements, "ma-retracements", "Buying retracements to the 50, 100, and 200-week averages", "timing", "02-weekly-moving-average-retracements.md"),
     (s_trend.fear_and_greed, "fear-and-greed", s_trend.FG_TITLE, "timing", "08-buying-fear.md"),
     (s_trend.seasonality_study, "seasonality", s_trend.SE_TITLE, "timing", "14-seasonality.md"),
+    (s_momentum.sector_momentum, "sector-momentum", s_momentum.MO_TITLE, "timing", "16-sector-momentum.md"),
     (s_equities.ai_infrastructure, "ai-infrastructure", "The AI infrastructure trade", "equities", "04-ai-infrastructure-trade.md"),
     (s_equities.ai_capex, "ai-capex", s_equities.CX_TITLE, "equities", "10-ai-capex.md"),
     (s_risk.btc_portfolio, "btc-portfolio", s_risk.PF_TITLE, "portfolio", "09-btc-portfolio.md"),
@@ -70,6 +71,7 @@ HOOKS = {
     "ma-retracements": "Do pullbacks to the 50, 100, and 200-week averages pay?",
     "fear-and-greed": "Does buying fear pay?",
     "seasonality": "Is 'Sell in May' real?",
+    "sector-momentum": "Does sector momentum still work?",
     "ai-infrastructure": "Which layer of the AI trade is leading?",
     "ai-capex": "How fast is AI capital spending growing?",
     "btc-portfolio": "Does Bitcoin improve a 60/40 portfolio?",
@@ -118,8 +120,21 @@ def build_forecasts(ctx: dict) -> str:
             raise
         log.error("Forecasts failed: %s\n%s", err, traceback.format_exc())
         ctx["home"].pop("calls", None)
-        return render.page("Sector calls", '<header class="study-head"><h1>Sector calls</h1><p class="question">The sector calls '
+        return render.page("Sector calls", render.forecast_tabs("sectors") + '<header class="study-head top"><h1>Sector calls</h1><p class="question">The sector calls '
                            "could not be computed in this build; they will retry next week.</p></header>", "", "forecasts", path="forecasts.html")
+
+
+def build_housing(ctx: dict) -> str:
+    """The housing page. Like the sector calls, a failure here leaves everything else intact."""
+    try:
+        return render.housing_page(s_housing.housing_outlook(ctx), RESEARCH)
+    except Exception as err:  # noqa: BLE001
+        if os.environ.get("STRICT_BUILD"):
+            raise
+        log.error("Housing outlook failed: %s\n%s", err, traceback.format_exc())
+        ctx["home"].pop("housing", None)
+        return render.page("Housing outlook", render.forecast_tabs("housing") + '<header class="study-head top"><h1>Housing outlook</h1><p class="question">The housing '
+                           "outlook could not be computed in this build; it will retry next week.</p></header>", "", "forecasts", path="housing.html")
 
 
 def hero_sentence(ctx: dict) -> str:
@@ -165,6 +180,7 @@ def main() -> None:
 
     # Forecasts (locks and grades calls on scheduled and manual builds)
     (OUT / "forecasts.html").write_text(build_forecasts(ctx), encoding="utf-8")
+    (OUT / "housing.html").write_text(build_housing(ctx), encoding="utf-8")
 
     # Tools data
     explorer.export(ctx, TABLES)
@@ -194,6 +210,7 @@ def main() -> None:
         "changes_note": "Compared with the previous weekly build" if hist_prev else "Compared with the prior week's data",
         "tabs": tabs,
         "calls": home.get("calls"),
+        "housing": home.get("housing"),
     }
     (OUT / "index.html").write_text(render.home_page(home_ctx, studies), encoding="utf-8")
     about = (RESEARCH / "about.md").read_text(encoding="utf-8") if (RESEARCH / "about.md").exists() else ""

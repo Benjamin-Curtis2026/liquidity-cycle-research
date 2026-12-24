@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .. import config, fmt
+from .. import config, data, fmt
 from ..technicals import to_weekly
 from ..web.model import Verdict
 
@@ -23,6 +23,13 @@ def short(name: str) -> str:
 
 def weekly_close(prices: dict, ticker: str, rule: str = "W-FRI") -> pd.Series:
     return to_weekly(prices[ticker], rule)["Close"]
+
+
+def sector_inputs(ctx: dict) -> dict:
+    """Sector fund prices, long FRED histories, and industry returns, downloaded once per build."""
+    if "sector_inputs" not in ctx:
+        ctx["sector_inputs"] = data.load_sector_inputs()
+    return ctx["sector_inputs"]
 
 
 def save(ctx: dict, df: pd.DataFrame, name: str, index: bool = False) -> str:

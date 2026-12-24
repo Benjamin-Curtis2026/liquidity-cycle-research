@@ -335,6 +335,39 @@ def test_analogs_respect_spacing_and_exclusion():
     assert fwd.at[m, "XLE"] == pytest.approx(want)
 
 
+def test_momentum_uses_only_the_past_and_grades_the_future():
+    from src import momentum, sectors
+    inp = synthetic_sector_inputs()
+    panel, mkt, _, _ = sectors.history_panel(inp["french"], sectors.weekly_closes(inp["prices"]))
+    fwd, _ = sectors.forward_excess(panel, mkt, 3)
+    m = pd.Period("1980-06", "M")
+    sig = momentum.signals(panel)
+    assert sig[momentum.LEAD].at[m, "XLE"] == pytest.approx((1 + panel.loc[m - 11: m, "XLE"]).prod() - 1)
+    assert sig["6-month, skip last month"].at[m, "XLE"] == pytest.approx((1 + panel.loc[m - 5: m - 1, "XLE"]).prod() - 1)
+    changed = panel.copy()
+    changed.loc[changed.index > m] = 0.5
+    for k, v in momentum.signals(changed).items():
+        pd.testing.assert_series_equal(v.loc[m], sig[k].loc[m])
+    df = momentum.calls(sig[momentum.LEAD], fwd)
+    one = df[df["month"] == m].set_index("ticker")
+    order = sig[momentum.LEAD].loc[m].sort_values(ascending=False).index
+    assert set(one.index[one["tier"] == "Overweight"]) == set(order[:3]) and set(one.index[one["tier"] == "Underweight"]) == set(order[-3:])
+    part = momentum.between(df, None, "2005-12", 3)
+    assert part["month"].max() == pd.Period("2005-09", "M")
+
+
+def test_momentum_finds_a_planted_pattern():
+    from src import momentum, sectors
+    rng = np.random.default_rng(3)
+    idx = pd.period_range("1926-07", "2026-09", freq="M")
+    drift = np.repeat(rng.normal(0, 0.006, (len(idx) // 24 + 1, 10)), 24, axis=0)[: len(idx)]
+    mkt = pd.Series(rng.normal(0.008, 0.04, len(idx)), index=idx)
+    panel = pd.DataFrame(mkt.to_numpy()[:, None] + drift + rng.normal(0, 0.02, (len(idx), 10)), index=idx, columns=list(config.FRENCH_MAP))
+    fwd, _ = sectors.forward_excess(panel, mkt, 3)
+    st = sectors.call_stats(momentum.calls(momentum.signals(panel)[momentum.LEAD], fwd))
+    assert sectors.backtest_result(st) == "Beats random picks" and st["hit"] > st["rand_hi"]
+
+
 def test_history_calls_need_the_right_sign():
     from src import sectors
     idx = pd.period_range("2001-01", periods=6, freq="M")
@@ -389,6 +422,68 @@ def test_ledger_grades_once_and_never_changes():
     assert fx.record(g)["wins"] == 2
 
 
+def synthetic_housing_inputs(seed: int = 11) -> dict:
+    """Metro indexes whose yearly growth is persistent, plus a weekly mortgage rate that drifts at random."""
+    rng = np.random.default_rng(seed)
+    now = pd.Timestamp.now(tz="UTC").tz_localize(None).to_period("Q")
+    q = pd.period_range("1979Q1", now - 2, freq="Q")          # as at the start of a quarter
+    prices = {}
+    for k in config.HOUSING_METROS:
+        g = np.zeros(len(q))
+        for i in range(1, len(q)):
+            g[i] = 0.95 * g[i - 1] + rng.normal(0, 0.004)
+        prices[k] = pd.Series(100 * np.exp(np.cumsum(0.008 + g)), index=q)
+    week = pd.date_range("1975-01-02", END, freq="W-THU")
+    mort = pd.Series(np.clip(7 + np.cumsum(rng.normal(0, 0.06, len(week))), 2.5, 16), index=week)
+    day = pd.date_range("1975-01-01", END, freq="B")
+    return {"prices": prices, "mortgage": mort, "treasury": mort.reindex(day, method="ffill").bfill() - 1.7}
+
+
+def test_housing_forecasts_use_only_published_outcomes():
+    from src import housing
+    inp = synthetic_housing_inputs()
+    full = housing.walk(inp["prices"], inp["mortgage"])
+    cut = pd.Period("2015Q2", "Q")
+    past = {k: p[p.index <= cut].copy() for k, p in inp["prices"].items()}
+    short = housing.walk(past, inp["mortgage"][inp["mortgage"].index.to_period("Q") <= cut + 1])
+    cols = list(housing.SIMPLE) + list(housing.FITTED)
+    a = full[full["t"] == cut].set_index("city")[cols].astype(float)
+    b = short[short["t"] == cut].set_index("city")[cols].astype(float)
+    pd.testing.assert_frame_equal(a, b)
+    assert (full["due"] == full["t"] + config.HOUSING_HORIZON).all()
+    row = full[(full["city"] == "SAT") & (full["t"] == cut)].iloc[0]
+    y = housing.yearly(inp["prices"]["SAT"])
+    assert row["same"] == pytest.approx(y[cut]) and row["actual"] == pytest.approx(y[cut + 2])
+
+
+def test_housing_ledger_locks_quarterly_and_grades_once():
+    from src import forecasts, housing
+    inp = synthetic_housing_inputs()
+    past = {k: p[p.index <= pd.Period("2019Q3", "Q")] for k, p in inp["prices"].items()}
+    known = {"prices": past, "mortgage": inp["mortgage"][:"2020-01-02"], "treasury": inp["treasury"][:"2020-01-02"]}
+    res, when = housing.run(known), pd.Timestamp("2020-01-06")
+    rows = housing.ledger_rows(res, when)
+    assert [r["target"] for r in rows] == ["SAT", "AUS", "DAL", "MORT30"] and rows[0]["due"] == "2020-03-31"
+    assert housing.ledger_rows(res, pd.Timestamp("2020-04-06")) == []      # stale data never locks
+    led = forecasts.append(pd.DataFrame(columns=forecasts.COLUMNS), rows)
+    assert len(forecasts.issued_in_quarter(led, ("housing-price", "housing-rate"), pd.Timestamp("2020-03-30"))) == 4
+    assert (housing.grade(led, known, when)["graded"] == "").all()         # nothing is due yet
+    done = housing.grade(led, inp, pd.Timestamp("2020-06-01"))
+    assert (done["graded"] == "2020-06-01").all()
+    y = housing.yearly(inp["prices"]["AUS"])[pd.Period("2020Q1", "Q")]
+    aus = done.set_index("target").loc["AUS"]
+    lo, hi = housing.read_range(aus["detail"])
+    flat = float(aus["benchmark"].partition("=")[2])
+    assert float(aus["ret"]) == pytest.approx(y, abs=1e-4)
+    assert aus["result"].startswith("Closer") == (abs(float(aus["score"]) - y) < abs(flat - y))
+    assert ("out of range" in aus["result"]) != (lo <= y <= hi)
+    again = housing.grade(done, synthetic_housing_inputs(seed=5), pd.Timestamp("2020-09-01"))
+    pd.testing.assert_frame_equal(done, again)
+    r = housing.record(done)
+    assert r["n"] == 4 and r["prices"] == 3
+    assert forecasts.record(done)["calls"] == 0                             # housing never counts as a sector win or loss
+
+
 def test_full_build(tmp_path, monkeypatch):
     import run_all
     from src import capex, data, snapshot
@@ -408,6 +503,7 @@ def test_full_build(tmp_path, monkeypatch):
     monkeypatch.setattr(capex, "_fetch", synthetic_sec_facts)
     from src import forecasts
     monkeypatch.setattr(data, "load_sector_inputs", synthetic_sector_inputs)
+    monkeypatch.setattr(data, "load_housing_inputs", synthetic_housing_inputs)
     monkeypatch.setattr(forecasts, "LEDGER", tmp_path / "history" / "forecasts.csv")
     monkeypatch.setenv("LOCK_CALLS", "1")
     monkeypatch.setattr(config, "CALLS_START", "2020-01-01")
@@ -427,7 +523,9 @@ def test_full_build(tmp_path, monkeypatch):
     fc = (out / "forecasts.html").read_text()
     assert "Locked" in fc and "Track record" in fc and "Test results" in fc and "What a call is" in fc and "Looking ahead" in index and 'href="forecasts.html"' in index
     ledger = pd.read_csv(tmp_path / "history" / "forecasts.csv")
-    assert set(ledger["book"]) == {"sector-model", "sector-history"} and ledger["result"].isna().all()
+    assert set(ledger["book"]) == {"sector-model", "sector-history", "housing-price", "housing-rate"} and ledger["result"].isna().all()
+    hs = (out / "housing.html").read_text()
+    assert "Locked" in hs and "San Antonio" in hs and "Track record" in hs and "Pending" in hs and 'href="housing.html"' in index and 'href="housing.html"' in fc
     assert "This week" in index and 'role="tablist"' in index and "What changed" in index
 
 

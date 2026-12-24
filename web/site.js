@@ -64,7 +64,7 @@
     var a = Math.abs(v);
     if (axis) {
       switch (kind) {
-        case 'pct': case 'pctS': case 'pct0': return trim(v * 100) + '%';
+        case 'pct': case 'pctS': case 'pct0': case 'pct1': return trim(v * 100) + '%';
         case 'rate': return trim(v) + '%';
         case 'pp': return trim(v);
         case 'bn': return a >= 1000 ? '$' + trim(v / 1000) + 'tn' : '$' + grp(v, 0) + 'bn';
@@ -77,6 +77,7 @@
     }
     switch (kind) {
       case 'day': return grp(v, 0);
+      case 'pct1': return (v * 100).toFixed(1) + '%';
       case 'pct': return (v * 100).toFixed(axis ? 0 : 1) + '%';
       case 'pctS': return (v > 0 ? '+' : '') + (v * 100).toFixed(axis ? 0 : 1) + '%';
       case 'pct0': return (v * 100).toFixed(0) + '%';
@@ -128,7 +129,7 @@
   // ---------------------------------------------------------------------------
   // Time series
   // ---------------------------------------------------------------------------
-  var RANGE_YEARS = { '6M': 0.5, '1Y': 1, '2Y': 2, '3Y': 3, '5Y': 5, '10Y': 10 };
+  var RANGE_YEARS = { '6M': 0.5, '1Y': 1, '2Y': 2, '3Y': 3, '5Y': 5, '10Y': 10, '20Y': 20, '50Y': 50 };
 
   function lastDate(spec) {
     var end = '';
@@ -358,7 +359,7 @@
           return { value: d, label: { color: strong ? '#ffffff' : P.ink } };
         }),
         label: { show: cells <= 160, fontSize: 10, fontFamily: P.font,
-          formatter: function (q) { return fmt(spec.fmt, q.value[2], true); } },
+          formatter: function (q) { return fmt(spec.fmt, q.value[2], spec.fmt !== 'pct1'); } },
         emphasis: { itemStyle: { borderColor: P.ink, borderWidth: 1 } } }]
     };
   }

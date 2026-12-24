@@ -18,7 +18,10 @@ def _missing(x) -> bool:
 def pct(x, digits: int = 1, sign: bool = True) -> str:
     if _missing(x):
         return DASH
-    return f"{x * 100:+.{digits}f}%" if sign else f"{x * 100:.{digits}f}%"
+    v = round(x * 100, digits)
+    if v == 0:                      # no "-0.00%"
+        return f"{0:.{digits}f}%"
+    return f"{v:+.{digits}f}%" if sign else f"{v:.{digits}f}%"
 
 
 def num(x, digits: int = 2, sign: bool = False) -> str:
