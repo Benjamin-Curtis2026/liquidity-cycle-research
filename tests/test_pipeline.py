@@ -29,6 +29,9 @@ def synthetic_prices(tickers) -> dict:
         idx = pd.date_range(start, END, freq="D" if crypto else "B")
         close = _gbm(idx, seed=i, drift=0.4 if crypto else 0.12, vol=0.7 if crypto else 0.3,
                      periods=365 if crypto else 252)
+        if t == "BTC-USD":              # give the cycle study four-year waves to find
+            n = np.arange(len(idx))
+            close = 450 * (close / close[0]) ** 0.15 * np.exp(n / 900 + 1.4 * np.sin(2 * np.pi * (n - 818) / 1430))
         rng = np.random.default_rng(100 + i)
         spread = np.abs(rng.normal(0, 0.01, len(idx)))
         out[t] = pd.DataFrame({
@@ -249,12 +252,59 @@ def test_portfolio_simulation_rebalances():
     assert abs(quarterly.iloc[12] - quarterly.iloc[0]) > 0 and abs(quarterly.iloc[13] - quarterly.iloc[0]) < 1e-12
 
 
-def test_halving_paths_index_to_100():
+def test_cycle_rule_finds_bitcoins_known_early_tops_and_lows():
     from src import cycles
-    close = synthetic_prices(["BTC-USD"])["BTC-USD"]["Close"]
-    p = cycles.paths(close)
-    assert "2016 halving" in p and abs(p["2016 halving"].loc[0] - 100) < 1e-6
-    assert not cycles.cycle_table(close).empty
+    early = pd.read_csv(cycles.EARLY_FILE, parse_dates=["date"], index_col="date")["close"]
+    later = pd.Series([300.0, 176.0, 900.0, 1200.0], index=pd.to_datetime(["2015-01-01", "2015-01-14", "2016-12-31", "2017-02-23"]))
+    t = cycles.cycle_table(cycles.full_history(later.asfreq("D").ffill()))
+    assert [f"{d:%Y-%m}" for d in t["Top"]][:2] == ["2011-06", "2013-12"]
+    assert f"{t['Low'][0]:%Y-%m-%d}" == "2011-11-18" and t["Days down"][0] == (t["Low"][0] - t["Top"][0]).days
+    assert early.index[0] == pd.Timestamp("2010-07-18") and (early > 0).all() and early.asfreq("D").notna().all()
+
+
+def test_cycle_study_starts_after_2011_and_still_reports_the_full_history():
+    from src import cycles
+    x = cycles.full_history(synthetic_prices(["BTC-USD"])["BTC-USD"]["Close"])
+    since, full = cycles.cycle_table(x[cycles.START:]), cycles.cycle_table(x)
+    assert f"{since['Top'][0]:%Y-%m}" == "2013-12" and f"{full['Top'][0]:%Y-%m}" == "2011-06"
+    assert list(full["Top"][1:]) == list(since["Top"])          # moving the start only drops 2011
+
+
+def test_cycle_rule_ignores_size_and_short_lived_records():
+    from src import cycles
+    days = pd.date_range("2011-01-01", periods=3000)
+    wave = np.sin(np.arange(3000) * 2 * np.pi / 1000)
+    big, small = np.exp(np.arange(3000) / 300 + 3 * wave), np.exp(np.arange(3000) / 3000 + 3 * wave)
+    for x in (big, small):
+        gaps = np.diff(cycles.top_positions(x))
+        assert len(gaps) >= 1 and np.ptp(gaps) <= 1 and abs(gaps[0] - 1000) <= 1
+    assert len(cycles.top_positions(np.r_[np.arange(1, 400), np.full(300, 5.0), np.arange(400, 900)])) == 0   # beaten within a year
+    assert cycles.cycle_table(pd.Series(big, index=days))["Low final"].iloc[0]
+
+
+def test_luck_test_separates_regular_from_irregular_cycles():
+    from src import cycles
+    assert cycles.unevenness(np.array([1400, 1400, 1400])) == 0
+    assert cycles.tightest_three(np.array([900, 1470, 1420, 1430])) == pytest.approx(50 / 1440)
+    n = 6000
+    x = pd.Series(np.exp(np.arange(n) / 700 + 1.6 * np.sin(np.arange(n) * 2 * np.pi / 1100)), index=pd.date_range("2010-07-18", periods=n))
+    r = cycles.luck_test(x, shrinking=False, sims=300)
+    assert len(r["gaps"]) >= 3 and (not r.get("p_all") or r["p_all"] < 0.05)
+
+
+def test_every_chart_names_both_axes():
+    from src.web import charts as C
+    import ast
+    from pathlib import Path
+    for f in (Path(C.__file__).parents[1] / "studies").glob("s_*.py"):
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and getattr(n.func.value, "id", "") == "C"):
+                continue
+            kw = {k.arg for k in n.keywords}
+            if n.func.attr in ("bars", "heatmap"):
+                assert {"x_label", "y_label"} <= kw, (f.name, n.lineno)
+            if n.func.attr == "panel" or (n.func.attr == "timeseries" and "panels" not in kw):
+                assert "y_label" in kw, (f.name, n.lineno)
 
 
 def test_parse_french_reads_first_monthly_block():

@@ -71,12 +71,12 @@
         case 'usd': return '$' + (a >= 1000 ? grp(v, 0) : trim(v));
         case 'x': return trim(v) + 'x';
         case 'r': case 'num2': case 'num1': case 'num': return a >= 1000 ? grp(v, 0) : trim(v);
-        case 'day': case 'int': case 'idx': return grp(v, 0);
+        case 'week': case 'int': case 'idx': return grp(v, 0);
         case 'price': return a >= 1000 ? grp(v, 0) : trim(v);
       }
     }
     switch (kind) {
-      case 'day': return grp(v, 0);
+      case 'week': return grp(v, 0);
       case 'pct1': return (v * 100).toFixed(1) + '%';
       case 'pct': return (v * 100).toFixed(axis ? 0 : 1) + '%';
       case 'pctS': return (v > 0 ? '+' : '') + (v * 100).toFixed(axis ? 0 : 1) + '%';
@@ -103,6 +103,17 @@
 
   function baseText(P) {
     return { color: P.muted, fontFamily: P.font, fontSize: 12 };
+  }
+  // Axis titles sit in fixed gutters: 18px on the left for the vertical axis, 18px at the bottom for the horizontal one
+  var AX = 18;
+  function axisTitles(P, xLabel, ys) {
+    var font = '500 12px ' + P.font, out = [];
+    ys.forEach(function (y) {
+      if (y.text) out.push({ type: 'text', silent: true, x: 9, y: y.mid, rotation: Math.PI / 2,
+        style: { text: y.text, fill: P.muted, font: font, align: 'center', verticalAlign: 'middle' } });
+    });
+    if (xLabel) out.push({ type: 'text', silent: true, left: 'center', bottom: 1, style: { text: xLabel, fill: P.muted, font: font } });
+    return out;
   }
   function tooltipBase(P) {
     return {
@@ -161,7 +172,7 @@
     spec.panels.forEach(function (p) { p.series.forEach(function (s) { if (s.name && s.name.indexOf('__') !== 0) legendNames.push(s.name); }); });
     var legendH = showLegend ? legendHeight(legendNames, el.clientWidth || 600) : 8;
     var titled = spec.panels.map(function (p) { return p.title ? 30 : 0; });
-    var gap = 26, bottom = 26, n = spec.panels.length;
+    var gap = 26, bottom = 6 + AX, n = spec.panels.length, axisText = [];
     var W = spec.panels.reduce(function (a, p) { return a + (p.weight || 1); }, 0);
     var avail = H - legendH - bottom - titled.reduce(function (a, b) { return a + b; }, 0) - gap * (n - 1);
     var grids = [], xAxes = [], yAxes = [], series = [], titles = [], top = legendH;
@@ -171,8 +182,9 @@
     spec.panels.forEach(function (p, i) {
       top += titled[i];
       var h = Math.max(60, avail * (p.weight || 1) / W);
-      grids.push({ left: 10, right: 20, top: top, height: h, containLabel: true });
-      if (p.title) titles.push({ text: p.title, left: 10, top: top - 28, textStyle: { fontSize: 12, fontWeight: 600, color: P.muted, fontFamily: P.font } });
+      grids.push({ left: 8 + AX, right: 20, top: top, height: h, containLabel: true });
+      axisText.push({ text: p.yLabel, mid: top + (h - (i === n - 1 ? 20 : 0)) / 2 });
+      if (p.title) titles.push({ text: p.title, left: 8 + AX, top: top - 28, textStyle: { fontSize: 12, fontWeight: 600, color: P.muted, fontFamily: P.font } });
       top += h + gap;
       var last = i === n - 1;
       xAxes.push({
@@ -182,6 +194,9 @@
           formatter: spec.numericX ? function (v) { return fmt(spec.xFmt || 'int', v, true); } : undefined },
         splitLine: { show: false }, min: start || undefined
       });
+      if (spec.xAxis) {
+        xAxes[i].min = spec.xAxis.min; xAxes[i].max = spec.xAxis.max; xAxes[i].interval = spec.xAxis.step; xAxes[i].axisLabel.showMaxLabel = false;
+      }
       yAxes.push({
         type: p.log ? 'log' : 'value', gridIndex: i, scale: !p.log && p.min === null && p.max === null,
         min: p.min === null ? undefined : p.min, max: p.max === null ? undefined : p.max,
@@ -233,9 +248,15 @@
 
       var host = firstLine || series[series.length - 1];
       if (!host) return;
-      var bands = start ? p.bands.filter(function (b) { return b[1] >= start; }).map(function (b) { return [b[0] < start ? start : b[0], b[1]]; }) : p.bands;
+      var bands = start ? p.bands.filter(function (b) { return b[1] >= start; }).map(function (b) { return [b[0] < start ? start : b[0], b[1], b[2], b[3]]; }) : p.bands;
       if (bands.length) {
-        host.markArea = { silent: true, itemStyle: { color: P.band }, data: bands.map(function (b) { return [{ xAxis: b[0] }, { xAxis: b[1] }]; }) };
+        var spanMs = new Date(lastDate(spec)) - new Date(start || p.series[0].data[0][0]) || 1;
+        host.markArea = { silent: true, itemStyle: { color: P.band }, data: bands.map(function (b) {
+          var from = { xAxis: b[0] };
+          if (b[2]) from.itemStyle = { color: alpha(col(b[2], P, P.muted), 0.16) };
+          if (b[3] && (new Date(b[1]) - new Date(b[0])) / spanMs * (el.clientWidth - 90) > 17) { from.name = b[3]; from.label = { show: true, position: 'insideTop', color: P.ink, fontSize: 11, fontWeight: 600, fontFamily: P.font }; }
+          return [from, { xAxis: b[1] }];
+        }) };
       }
       var ml = [];
       // Keep labels of nearby level lines from overlapping: the lower of two close
@@ -270,7 +291,7 @@
       trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: P.faint, width: 1 }, label: { show: false } },
       formatter: function (params) {
         if (!params.length) return '';
-        var head = spec.numericX ? (spec.xFmt === 'day' ? 'Day ' + Math.round(params[0].axisValue) : fmt(spec.xFmt || 'int', params[0].axisValue)) : fmtDate(params[0].axisValue);
+        var head = spec.numericX ? (spec.xFmt === 'week' ? 'Week ' + Math.round(params[0].axisValue) : fmt(spec.xFmt || 'int', params[0].axisValue)) : fmtDate(params[0].axisValue);
         var out = '<div style="margin-bottom:4px;color:' + P.muted + '">' + head + '</div>';
         params.forEach(function (q) {
           var name = q.seriesName;
@@ -294,6 +315,7 @@
     return {
       animation: !reduceMotion, animationDuration: 300, textStyle: { fontFamily: P.font },
       title: titles, legend: legend, tooltip: tooltip, grid: grids, xAxis: xAxes, yAxis: yAxes, series: series,
+      graphic: axisTitles(P, spec.xLabel, axisText),
       axisPointer: { link: [{ xAxisIndex: 'all' }] }
     };
   }
@@ -302,11 +324,13 @@
   // Bars, heatmaps, scatter
   // ---------------------------------------------------------------------------
   function barOption(spec, P, el) {
+    var narrow = (el.clientWidth || 600) < 420;
     var multi = spec.series.length > 1;
     var catAxis = { type: 'category', data: spec.categories, axisLine: { lineStyle: { color: P.rule } }, axisTick: { show: false },
-      axisLabel: { color: P.muted, fontFamily: P.font, interval: 0, hideOverlap: !spec.horizontal, width: spec.horizontal ? 180 : 110, overflow: 'truncate' } };
+      axisLabel: { color: P.muted, fontFamily: P.font, interval: 0, hideOverlap: !spec.horizontal, width: spec.horizontal ? (narrow ? 104 : 180) : 110, overflow: spec.horizontal && narrow ? 'break' : 'truncate', fontSize: spec.horizontal && narrow ? 11 : 12 } };
     var valAxis = { type: 'value', min: spec.min === null ? undefined : spec.min, max: spec.max === null ? undefined : spec.max,
-      axisLabel: { color: P.muted, fontFamily: P.font, formatter: function (v) { return fmt(spec.fmt, v, true); } },
+      splitNumber: spec.horizontal && narrow ? 3 : 5,
+      axisLabel: { color: P.muted, fontFamily: P.font, hideOverlap: true, formatter: function (v) { return fmt(spec.fmt, v, true); } },
       splitLine: { lineStyle: { color: P.grid } } };
     if (spec.horizontal) catAxis.inverse = true;
     var series = spec.series.map(function (s, i) {
@@ -321,14 +345,15 @@
         label: spec.labels ? { show: true, position: spec.horizontal ? 'right' : 'top', color: P.muted, fontSize: 11, fontFamily: P.font,
           formatter: function (q) { return fmt(spec.fmt, q.value); } } : { show: false },
         markLine: spec.hlines.length && i === 0 ? { silent: true, symbol: 'none', animation: false,
-          data: spec.hlines.map(function (h) { var o = { label: { formatter: h.label || '', color: P.muted, fontSize: 11 }, lineStyle: { color: P.faint, type: 'dashed' } }; o[spec.horizontal ? 'xAxis' : 'yAxis'] = h.y; return o; }) } : undefined
+          data: spec.hlines.map(function (h) { var o = { label: { formatter: h.label || '', color: P.muted, fontSize: 11, position: spec.horizontal ? 'start' : 'end' }, lineStyle: { color: P.faint, type: 'dashed' } }; o[spec.horizontal ? 'xAxis' : 'yAxis'] = h.y; return o; }) } : undefined
       };
     });
-    var top = (multi ? legendHeight(spec.series.map(function (s) { return s.name; }), el.clientWidth || 600) + 4 : 12) + (spec.labels && !spec.horizontal ? 16 : 0);
+    var top = (multi ? legendHeight(spec.series.map(function (s) { return s.name; }), el.clientWidth || 600) + 4 : 12) + (spec.labels && !spec.horizontal ? 16 : 0) + (spec.horizontal && spec.hlines.length ? 8 : 0);
     return {
       animation: !reduceMotion, animationDuration: 300, textStyle: { fontFamily: P.font },
       legend: multi ? { top: 0, left: 6, icon: 'roundRect', itemWidth: 12, itemHeight: 8, textStyle: baseText(P) } : { show: false },
-      grid: { left: 10, right: spec.labels && spec.horizontal ? 56 : 20, top: top, bottom: 8, containLabel: true },
+      graphic: axisTitles(P, spec.xLabel, [{ text: spec.yLabel, mid: top + ((el.clientHeight || spec.height) - top - 28 - AX) / 2 }]),
+      grid: { left: 8 + AX, right: spec.labels && spec.horizontal ? 56 : 20, top: top, bottom: 8 + AX, containLabel: true },
       tooltip: Object.assign(tooltipBase(P), { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: alpha(P.ink.length === 7 ? P.ink : '#888888', 0.05) } },
         formatter: function (params) {
           var out = '<div style="margin-bottom:4px;color:' + P.muted + '">' + params[0].axisValue + '</div>';
@@ -339,11 +364,14 @@
     };
   }
 
-  function heatOption(spec, P) {
+  function heatOption(spec, P, el) {
+    var H = el.clientHeight || spec.height;
     var cells = spec.x.length * spec.y.length;
     return {
       animation: false, textStyle: { fontFamily: P.font },
-      grid: { left: 10, right: 12, top: 8, bottom: 48, containLabel: true },
+      grid: { left: 8 + AX, right: 12, top: 8, bottom: 48 + AX, containLabel: true },
+      graphic: axisTitles(P, null, [{ text: spec.yLabel, mid: (H - 48 - AX) / 2 }]).concat(spec.xLabel ? [{ type: 'text', silent: true, left: 'center', bottom: 44,
+        style: { text: spec.xLabel, fill: P.muted, font: '500 12px ' + P.font } }] : []),
       tooltip: Object.assign(tooltipBase(P), { trigger: 'item', formatter: function (q) {
         return '<div style="color:' + P.muted + '">' + spec.y[q.value[1]] + ', ' + spec.x[q.value[0]] + '</div><div style="font-weight:600">' + fmt(spec.fmt, q.value[2]) + '</div>';
       } }),
@@ -358,13 +386,14 @@
           var strong = Math.abs((d[2] - (spec.diverging ? mid : spec.min)) / (spec.diverging ? half : 2 * half)) > 0.55;
           return { value: d, label: { color: strong ? '#ffffff' : P.ink } };
         }),
-        label: { show: cells <= 160, fontSize: 10, fontFamily: P.font,
+        label: { show: cells <= 160 && ((el.clientWidth || 600) - 110) / spec.x.length > 29, fontSize: 10, fontFamily: P.font,
           formatter: function (q) { return fmt(spec.fmt, q.value[2], spec.fmt !== 'pct1'); } },
         emphasis: { itemStyle: { borderColor: P.ink, borderWidth: 1 } } }]
     };
   }
 
-  function scatterOption(spec, P) {
+  function scatterOption(spec, P, el) {
+    var sTop = spec.series.length > 1 ? 34 : 14, sH = el.clientHeight || spec.height;
     var series = spec.series.map(function (s, i) {
       var c = col(s.color, P, P['s' + (i % 8 + 1)]);
       return { type: 'scatter', name: s.name, data: s.data, symbolSize: s.size || 11,
@@ -374,14 +403,15 @@
     return {
       animation: !reduceMotion, textStyle: { fontFamily: P.font },
       legend: spec.series.length > 1 ? { top: 0, left: 6, textStyle: baseText(P) } : { show: false },
-      grid: { left: 14, right: 28, top: spec.series.length > 1 ? 34 : 14, bottom: 30, containLabel: true },
+      grid: { left: 8 + AX, right: 28, top: sTop, bottom: 8 + AX, containLabel: true },
+      graphic: axisTitles(P, spec.xName, [{ text: spec.yName, mid: sTop + (sH - sTop - 28 - AX) / 2 }]),
       tooltip: Object.assign(tooltipBase(P), { trigger: 'item', formatter: function (q) {
         return '<div style="font-weight:600;margin-bottom:2px">' + (q.value[2] || q.seriesName) + '</div>' +
           row(q.color, spec.xName, fmt(spec.xFmt, q.value[0])) + row(q.color, spec.yName, fmt(spec.yFmt, q.value[1]));
       } }),
-      xAxis: { type: 'value', name: spec.xName, nameLocation: 'middle', nameGap: 28, nameTextStyle: baseText(P), scale: true,
+      xAxis: { type: 'value', scale: true,
         axisLabel: { color: P.muted, formatter: function (v) { return fmt(spec.xFmt, v, true); } }, splitLine: { lineStyle: { color: P.grid } } },
-      yAxis: { type: 'value', name: spec.yName, nameTextStyle: baseText(P), scale: true,
+      yAxis: { type: 'value', scale: true,
         axisLabel: { color: P.muted, formatter: function (v) { return fmt(spec.yFmt, v, true); } }, splitLine: { lineStyle: { color: P.grid } } },
       series: series
     };
@@ -524,8 +554,8 @@
     var opt;
     if (spec.kind === 'timeseries') opt = tsOption(spec, P, this.el, this.range);
     else if (spec.kind === 'bars') opt = barOption(spec, P, this.el);
-    else if (spec.kind === 'heatmap') opt = heatOption(spec, P);
-    else if (spec.kind === 'scatter') opt = scatterOption(spec, P);
+    else if (spec.kind === 'heatmap') opt = heatOption(spec, P, this.el);
+    else if (spec.kind === 'scatter') opt = scatterOption(spec, P, this.el);
     if (opt) this.inst.setOption(opt, true);
   };
 
@@ -694,14 +724,16 @@
     }
     return (lo + hi) / 2;
   }
-  function lineChart(el, P, dates, lines, fmtKind, log) {
+  function lineChart(el, P, dates, lines, fmtKind, log, yLabel) {
+    var top = legendHeight(lines.map(function (l) { return l.name; }), el.clientWidth || 600) + 4;
     var inst = echarts.getInstanceByDom(el);
     if (inst) inst.dispose();
     inst = echarts.init(el);
     inst.setOption({
       animation: !reduceMotion, textStyle: { fontFamily: P.font },
       legend: { top: 0, left: 6, icon: 'roundRect', itemWidth: 14, itemHeight: 4, textStyle: baseText(P) },
-      grid: { left: 10, right: 20, top: legendHeight(lines.map(function (l) { return l.name; }), el.clientWidth || 600) + 4, bottom: 26, containLabel: true },
+      grid: { left: 8 + AX, right: 20, top: top, bottom: 8 + AX, containLabel: true },
+      graphic: axisTitles(P, 'Date', [{ text: yLabel, mid: top + ((el.clientHeight || 340) - top - 28 - AX) / 2 }]),
       tooltip: Object.assign(tooltipBase(P), { trigger: 'axis', formatter: function (ps) {
         var out = '<div style="margin-bottom:4px;color:' + P.muted + '">' + fmtDate(ps[0].axisValue) + '</div>';
         ps.forEach(function (q) { out += row(q.color, q.seriesName, fmt(fmtKind, q.value[1])); });
@@ -832,7 +864,7 @@
           { name: ruleName, values: rule, color: 's2' },
           { name: 'Every week', values: base, color: 's1' },
           { name: 'Contributed', values: contributed, color: 'muted', dash: true, width: 1.5 }
-        ], 'usd', true);
+        ], 'usd', true, 'Account value');
       };
       if (cache[t]) { go(cache[t]); return; }
       getJSON('data/assets/' + encodeURIComponent(t) + '.json').then(function (d) { cache[t] = d; go(d); })
@@ -897,7 +929,7 @@
       lineChart(chartEl, palette(), a.dates, [
         { name: label, values: a.val, color: 's2' },
         { name: 'No Bitcoin', values: b.val, color: 's1' }
-      ], 'usd', true);
+      ], 'usd', true, 'Value of $10,000');
     }
     getJSON('data/portfolio.json').then(function (d) {
       data = d;

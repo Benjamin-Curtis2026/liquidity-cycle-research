@@ -12,7 +12,7 @@ I'm pursuing a Master of Science in Finance to build the formal foundation in as
 
 ### Data
 
-Federal Reserve Bank of St. Louis (FRED) for balance-sheet, rate, yield, inflation, labor, and credit series; Yahoo Finance for adjusted daily prices; Kalshi and Polymarket for rate-decision contracts; Alternative.me for the Crypto Fear & Greed Index; SEC EDGAR for company capital spending; the Kenneth R. French Data Library for industry returns since 1926; the Federal Reserve Board for FOMC dates.
+Federal Reserve Bank of St. Louis (FRED) for balance-sheet, rate, yield, inflation, labor, and credit series; Yahoo Finance for adjusted daily prices; Coin Metrics for Bitcoin prices before September 2014; Kalshi and Polymarket for rate-decision contracts; Alternative.me for the Crypto Fear & Greed Index; SEC EDGAR for company capital spending; the Kenneth R. French Data Library for industry returns since 1926; the Federal Reserve Board for FOMC dates.
 
 ### Tools
 

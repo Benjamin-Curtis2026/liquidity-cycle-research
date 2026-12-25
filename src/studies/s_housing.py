@@ -77,9 +77,9 @@ def housing_outlook(ctx) -> dict:
     mort = inputs["mortgage"].dropna()
     charts = Row(
         Chart(C.timeseries("Yearly home-price growth", series=growth, fmt="pct1", hlines=[{"y": 0, "label": ""}],
-                           ranges=("5Y", "10Y", "20Y", "All"), default="10Y", subtitle="Change from the same quarter a year earlier")),
+                           ranges=("5Y", "10Y", "20Y", "All"), default="10Y", subtitle="Change from the same quarter a year earlier", y_label="Yearly price change")),
         Chart(C.timeseries("30-year mortgage rate", series=[C.line("30-year fixed", mort, "s7")], fmt="rate",
-                           ranges=("1Y", "5Y", "10Y", "20Y", "All"), default="10Y", subtitle="Freddie Mac weekly average")))
+                           ranges=("1Y", "5Y", "10Y", "20Y", "All"), default="10Y", subtitle="Freddie Mac weekly average", y_label="Mortgage rate")))
 
     # Did it work in testing?
     early, late, vf, vl, held = res["early"], res["late"], res["vs_flat"], res["vs_flat_late"], res["held"]
@@ -97,7 +97,7 @@ def housing_outlook(ctx) -> dict:
         actual.append((now.at[k, "name"], C.timeseries("Forecast and what happened", fmt="pct1", default="20Y", ranges=("10Y", "20Y", "All"),
                                                        hlines=[{"y": 0, "label": ""}], subtitle="Yearly home-price growth; each forecast was made two quarters earlier",
                                                        series=[C.line("What happened", d["actual"].set_axis(ts), COLORS[k]),
-                                                               C.line("Forecast", d["same"].set_axis(ts), "muted", dash=True)])))
+                                                               C.line("Forecast", d["same"].set_axis(ts), "muted", dash=True)], y_label="Yearly price change")))
     sure = "That gap is unlikely to be luck over the full period" if vf["p"] < 0.05 else "That gap could still be luck"
     sure += f" (p-value {fmt.pval(vf['p'])})"
     if vl["p"] >= 0.05 > vf["p"]:

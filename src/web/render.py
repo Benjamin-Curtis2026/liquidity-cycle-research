@@ -114,7 +114,7 @@ def page(title: str, body: str, root: str, active: str, description: str | None 
 {glossary.payload(terms)}
 <footer class="foot"><div class="wrap">
 <div>
-<p>Built {built_stamp()} by {esc(config.AUTHOR)}. Data from FRED, Yahoo Finance, Kalshi, Polymarket, Alternative.me, SEC EDGAR, and the Kenneth R. French Data Library.</p>
+<p>Built {built_stamp()} by {esc(config.AUTHOR)}. Data from FRED, Yahoo Finance, Coin Metrics, Kalshi, Polymarket, Alternative.me, SEC EDGAR, and the Kenneth R. French Data Library.</p>
 <p>For research and education only; not investment advice.</p>
 </div>
 <div>
@@ -407,7 +407,7 @@ def tools_page(fed_specs: list[dict], heat_spec: dict | None, years: list[int], 
 </div>
 </div>
 <div class="tool-grid">
-<div class="lw-chart" role="img" aria-label="Weekly price chart"></div>
+<div class="lw-wrap"><div class="lw-chart" role="img" aria-label="Weekly price chart"></div><span class="ax ax-y">Price (U.S. dollars)</span><span class="ax ax-x">Date</span></div>
 <div class="explorer-side"></div>
 </div>
 <div class="tbl" style="margin-top:1rem"><div class="tbl-head"><h3>Recent retests</h3><p>Return from the week of the retest.</p></div>

@@ -27,7 +27,7 @@ Every Monday, GitHub Actions downloads fresh data, reruns all fifteen studies, a
 | [Hyperscaler capital spending](research/10-ai-capex.md) | How fast is AI capital spending growing, and does it line up with the AI baskets? | SEC XBRL filings, quarterly values derived from year-to-date facts, capex intensity |
 | [Bitcoin in a 60/40 portfolio](research/09-btc-portfolio.md) | Does a small Bitcoin allocation improve a 60/40 portfolio's risk-adjusted return? | Weekly simulation with drifting weights and rebalancing, risk contribution, sub-period stability |
 | [Cross-asset risk and financial conditions](research/07-cross-asset-risk.md) | How tight are financial conditions, and how stable are cross-asset correlations? | Percentile and z-score monitors, realized volatility, drawdowns, correlation matrix |
-| [Bitcoin's halving cycle](research/12-halving-cycles.md) | Has Bitcoin followed a repeatable path after each halving? | Paths indexed to each halving, cycle statistics, path correlation |
+| [Bitcoin's four-year cycle](research/12-halving-cycles.md) | Do Bitcoin's tops and lows arrive on a regular schedule? | Rule-based tops and lows since 2013, timing compared with 20,000 shuffled price histories |
 | [Digital gold or tech stock?](research/13-btc-factors.md) | Does Bitcoin trade more like the Nasdaq-100 or like gold? | Standardized multiple regression on four factors, rolling betas and correlations |
 
 ## Tools
@@ -40,7 +40,7 @@ Every Monday, GitHub Actions downloads fresh data, reruns all fifteen studies, a
 ## How it works
 
 ```
-FRED, Yahoo Finance, Kalshi, Polymarket, Alternative.me, SEC EDGAR, French Data Library
+FRED, Yahoo Finance, Coin Metrics, Kalshi, Polymarket, Alternative.me, SEC EDGAR, French Data Library
         →  src/ (analysis)  →  src/studies/ (one builder per study)  →  run_all.py
         →  site/ (HTML pages, JSON chart specs, CSV downloads)  →  GitHub Pages
 ```
@@ -96,6 +96,7 @@ Tickers, baskets, and every parameter (moving-average windows, retracement band,
 
 - Federal Reserve Bank of St. Louis, FRED: 40 series covering the Fed balance sheet, ECB and Bank of Japan assets, exchange rates, policy rates, Treasury yields, inflation, labor, GDP, credit spreads, volatility, financial conditions, the dollar, oil, metro home prices (FHFA), and mortgage rates (Freddie Mac).
 - Yahoo Finance via `yfinance`: split- and dividend-adjusted daily prices.
+- Coin Metrics community data: Bitcoin prices from July 2010 to September 2014 (`reference/btc_early_prices.csv`).
 - Kalshi and Polymarket public market-data APIs: Fed rate and decision contracts.
 - Alternative.me: Crypto Fear & Greed Index.
 - Kenneth R. French Data Library: monthly industry and market returns since 1926.
@@ -108,4 +109,4 @@ For research and education only. Nothing here is investment advice or a recommen
 
 ## License
 
-Code is released under the [MIT License](LICENSE). Vendored chart libraries in `web/vendor/` are Apache 2.0 licensed; their license files are included.
+Code is released under the [MIT License](LICENSE). Vendored chart libraries in `web/vendor/` are Apache 2.0 licensed; their license files are included. The early Bitcoin prices in `reference/btc_early_prices.csv` are from [Coin Metrics](https://github.com/coinmetrics/data) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

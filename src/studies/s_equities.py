@@ -33,7 +33,7 @@ def ai_infrastructure(ctx) -> Study:
     chart = C.timeseries("Thematic baskets against the Nasdaq-100", fmt="idx", log=True, rebase=True, default="3Y",
                          series=[C.line(k, v, THEME_COLORS.get(k)) for k, v in indices.items()]
                          + [C.line("Nasdaq-100 (QQQ)", bench, "muted", dash=True)],
-                         subtitle="Equal-weight, rebalanced weekly; rebased to 100 at the start of the range, log scale")
+                         subtitle="Equal-weight, rebalanced weekly; rebased to 100 at the start of the range, log scale", y_label="Value (start = 100)")
     ranked = summary.sort_values("26W", ascending=False)
     lead, lag = ranked.iloc[0], ranked.iloc[-1]
     bcol = f"Beta to {config.BENCHMARK} (3Y)"
@@ -50,7 +50,7 @@ def ai_infrastructure(ctx) -> Study:
                                 Table.pct(m["From 52W high"]), Table.pct(m["vs 50W SMA"]), Table.pct(m["vs 200W SMA"]),
                                 Table.num(m["History (yrs)"], 1)])
     bars = C.bars("26-week return by basket", ranked["Theme"].tolist(), {"26 weeks": ranked["26W"].tolist()},
-                  fmt="pct", horizontal=True, sign_colors=True, height=240, labels=True)
+                  fmt="pct", horizontal=True, sign_colors=True, height=240, labels=True, x_label="Return over 26 weeks", y_label="Basket")
     above = summary[(summary["vs 50W SMA"] > 0) & (summary["vs 200W SMA"] > 0)]["Theme"].tolist()
     verdict = Verdict("Monitor", "monitor",
                       f"{lead['Theme']} leads over 26 weeks ({pct(lead['26W'])}); {lag['Theme']} lags ({pct(lag['26W'])}). "
@@ -106,14 +106,14 @@ def ai_capex(ctx) -> Study:
     recent = cap[(cap.index <= end) & (cap.index >= end - 19)]
     stacked = C.bars("Quarterly capital spending by company ($bn)", [str(q) for q in recent.index],
                      {c: recent[c].round(2).tolist() for c in recent.columns}, fmt="num1", stacked=True, height=340,
-                     colors=CO_COLORS, subtitle="Cash paid for property and equipment, calendar quarters, from 10-Q and 10-K filings")
+                     colors=CO_COLORS, subtitle="Cash paid for property and equipment, calendar quarters, from 10-Q and 10-K filings", x_label="Quarter", y_label="Billions of dollars")
     ttm_chart = C.timeseries("Trailing four-quarter capital spending, all five companies", fmt="num",
                              series=[C.line("Total, trailing 12 months ($bn)", to_ts(total_ttm.dropna()), "s1", area=True)],
-                             default="All", height=300)
+                             default="All", height=300, y_label="Billions of dollars")
     share = capex.capex_share_of_ocf(cap, ocf)
     share_chart = C.timeseries("Capital spending as a share of operating cash flow", fmt="pct", default="All", height=320,
                                series=[C.line(c, to_ts(share[c].dropna()), CO_COLORS.get(c)) for c in share.columns if share[c].notna().any()],
-                               hlines=[{"y": 1, "label": "100%: spending all operating cash"}], subtitle="Trailing four quarters")
+                               hlines=[{"y": 1, "label": "100%: spending all operating cash"}], subtitle="Trailing four quarters", y_label="Share of operating cash flow")
     stats, rows = [], []
     verdict_txt = "Capital spending data loaded."
     if latest is not None and pd.notna(latest):

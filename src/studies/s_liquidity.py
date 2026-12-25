@@ -24,10 +24,10 @@ def net_liquidity(ctx) -> Study:
     main = C.timeseries(
         "Fed total assets and net liquidity", fmt="bn", default="5Y", bands=bands,
         subtitle="Shaded weeks: net liquidity below its level 13 weeks earlier (contracting)",
-        series=[C.line("Fed total assets", liq["fed_assets"], "muted"), C.line("Net liquidity", nl, "s1")])
+        series=[C.line("Fed total assets", liq["fed_assets"], "muted"), C.line("Net liquidity", nl, "s1")], y_label="U.S. dollars")
     drains = C.timeseries(
         "Drains on bank reserves", fmt="bn", default="5Y", height=280,
-        series=[C.line("Treasury General Account", liq["tga"], "s3"), C.line("Overnight reverse repo", liq["rrp"], "s2")])
+        series=[C.line("Treasury General Account", liq["tga"], "s3"), C.line("Overnight reverse repo", liq["rrp"], "s2")], y_label="U.S. dollars")
 
     compare_series = [C.line("Net liquidity", nl, "s1")]
     for t in ("BTC-USD", "QQQ"):
@@ -36,7 +36,7 @@ def net_liquidity(ctx) -> Study:
             compare_series.append(C.line(name, weekly_close(prices, t), C.color_for(name)))
     compare = C.timeseries("Net liquidity, Bitcoin, and the Nasdaq-100", series=compare_series, fmt="idx",
                            log=True, rebase=True, default="3Y", bands=bands,
-                           subtitle="Rebased to 100 at the start of the selected range, log scale")
+                           subtitle="Rebased to 100 at the start of the selected range, log scale", y_label="Value (start = 100)")
 
     tables, rolling = {}, {}
     for t in config.LEAD_LAG_ASSETS:
@@ -59,7 +59,7 @@ def net_liquidity(ctx) -> Study:
         leads = tables[next(iter(tables))]["lead_weeks"].tolist()
         lag_bars = C.bars("Correlation of net liquidity changes with later returns", [f"+{w}w" for w in leads],
                           {k: v["corr"].tolist() for k, v in tables.items()}, fmt="r", height=300,
-                          subtitle="Four-week log changes on non-overlapping blocks; bars right of +0w test whether liquidity leads")
+                          subtitle="Four-week log changes on non-overlapping blocks; bars right of +0w test whether liquidity leads", x_label="Weeks after the liquidity change", y_label="Correlation")
         long = pd.concat([t.assign(asset=k) for k, t in tables.items()], ignore_index=True)
         save(ctx, long, "lead_lag.csv")
         cands = long[long["lead_weeks"] >= 4].dropna(subset=["corr"])
@@ -94,7 +94,7 @@ def net_liquidity(ctx) -> Study:
         roll = C.timeseries("Rolling 52-week correlation of four-week changes",
                             series=[C.line(k, v, C.color_for(k)) for k, v in rolling.items()],
                             fmt="num2", hlines=[{"y": 0}], default="All", height=280,
-                            subtitle="Descriptive only: overlapping windows overstate precision")
+                            subtitle="Descriptive only: overlapping windows overstate precision", y_label="Correlation (-1 to +1)")
         blocks += [Row(Chart(drains), Chart(roll))]
     liq.reset_index().to_csv(ctx["tables"] / "net_liquidity.csv", index=False)
 
@@ -150,7 +150,7 @@ def regime_model(ctx) -> Study:
         curves_opts[name] = C.timeseries(f"{name}: growth by rule, after costs",
                                          series=[C.line(k, curves[k], colors.get(k)) for k in curves],
                                          fmt="idx", log=True, rebase=True, default="All",
-                                         subtitle="Rebased to 100 at the start of the selected range, log scale")
+                                         subtitle="Rebased to 100 at the start of the selected range, log scale", y_label="Value (start = 100)")
         for _, r in stats_df.iterrows():
             stat_rows.append([name, (r["Strategy"], None), Table.pct(r["CAGR"], sign=False), Table.pct(r["Volatility"], sign=False),
                               Table.num(r["Sharpe"]), Table.pct(r["Max drawdown"]), Table.pct(r["Time invested"], 0, sign=False),
@@ -258,18 +258,18 @@ def global_liquidity(ctx) -> Study:
     totals = C.timeseries("Fed, ECB, and Bank of Japan assets in U.S. dollars", fmt="bn", default="10Y",
                           series=[C.line("Total", df["total"], "s1"),
                                   C.line("Total at today's exchange rates", df["total_const_fx"], "muted", dash=True)],
-                          subtitle="The dashed line removes currency effects")
+                          subtitle="The dashed line removes currency effects", y_label="U.S. dollars")
     parts = C.timeseries("By central bank", fmt="bn", default="10Y", height=420,
                          series=[C.line("Federal Reserve", df["fed"], "s1"), C.line("European Central Bank", df["ecb"], "s3"),
-                                 C.line("Bank of Japan", df["boj"], "s4")])
+                                 C.line("Bank of Japan", df["boj"], "s4")], y_label="U.S. dollars")
     g_yoy, b_yoy = globalliq.yoy(df["total"]), globalliq.yoy(btc_m)
     yoy_chart = C.timeseries("Year-over-year growth", default="10Y", height=420, panels=[
-        C.panel([C.line("Global liquidity", g_yoy, "s1")], fmt="pct", title="Global central-bank assets (USD)", hlines=[{"y": 0}]),
-        C.panel([C.line("Bitcoin", b_yoy, "s2")], fmt="pct", title="Bitcoin", hlines=[{"y": 0}])])
+        C.panel([C.line("Global liquidity", g_yoy, "s1")], fmt="pct", title="Global central-bank assets (USD)", hlines=[{"y": 0}], y_label="Yearly change"),
+        C.panel([C.line("Bitcoin", b_yoy, "s2")], fmt="pct", title="Bitcoin", hlines=[{"y": 0}], y_label="Yearly change")])
     lead_labels = [f"+{m}m" for m in tables[next(iter(tables))]["lead_months"]]
     bars = C.bars("Correlation of monthly liquidity changes with later Bitcoin returns", lead_labels,
                   {k: v["corr"].tolist() for k, v in tables.items()}, fmt="r", height=300,
-                  colors={"Global (USD)": "s1", "Global (constant FX)": "s7", "U.S. net liquidity": "s3", "Fed assets": "muted"})
+                  colors={"Global (USD)": "s1", "Global (constant FX)": "s7", "U.S. net liquidity": "s3", "Fed assets": "muted"}, x_label="Months after the liquidity change", y_label="Correlation")
     lead_months = tables[next(iter(tables))]["lead_months"].tolist()
     rows = []
     for k, t in tables.items():

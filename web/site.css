@@ -285,6 +285,10 @@ details.acc > .acc-body { padding: 0 1rem 1.1rem; }
 .field-error { color: var(--bad); font-size: 0.82rem; }
 .checks { display: flex; gap: 0.8rem; font-size: 0.86rem; color: var(--muted); align-items: center; }
 .lw-chart { height: 460px; width: 100%; border-radius: 8px; overflow: hidden; }
+.lw-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 18px; min-width: 0; }
+.ax { font-size: 12px; font-weight: 500; color: var(--muted); text-align: center; }
+.ax-y { writing-mode: vertical-rl; }
+.ax-x { grid-column: 1; margin-top: 0.2rem; }
 .explorer-side { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; align-content: start; }
 .explorer-side .metric-value { font-size: 1.3rem; }
 .tool-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; margin: 1rem 0; }

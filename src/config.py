@@ -154,9 +154,8 @@ CONDITIONS_LOOKBACK_YEARS = 5
 BTC_WEIGHTS = (0.0, 0.01, 0.025, 0.05, 0.10)
 REBALANCE = {"Monthly": 4, "Quarterly": 13, "Annually": 52, "Never": 0}
 
-# Bitcoin halvings (block-reward cuts); the 2012 halving predates the price data used here
+# Bitcoin halvings (block-reward cuts)
 HALVINGS = ["2012-11-28", "2016-07-09", "2020-05-11", "2024-04-20"]
-NEXT_HALVING_ESTIMATE = "2028-04-15"
 
 # Hyperscaler capital spending from SEC XBRL company facts
 SEC_COMPANIES = {

@@ -50,19 +50,19 @@ def sector_momentum(ctx) -> Study:
     rolling = C.timeseries("Share of calls that were right, trailing 10 years",
                            series=[C.line("Right", r["rolling"], "s1", area=False)], fmt="pct", height=360,
                            subtitle="Past year's top three sectors to beat the market, bottom three to trail it; 50% is a coin flip",
-                           hlines=[{"y": 0.5, "label": "Coin flip"}], ranges=("20Y", "50Y", "All"), default="All")
+                           hlines=[{"y": 0.5, "label": "Coin flip"}], ranges=("20Y", "50Y", "All"), default="All", y_label="Share of calls right")
     growth = C.timeseries("Leaders minus laggards, growth of 100", series=[C.line("Leaders minus laggards", r["growth"], "s1")],
                           fmt="num", log=True, height=340, rebase=True, ranges=("10Y", "20Y", "50Y", "All"), default="All",
-                          subtitle="Own the past year's three best sectors against its three worst; no trading costs; log scale")
+                          subtitle="Own the past year's three best sectors against its three worst; no trading costs; log scale", y_label="Value (start = 100)")
     eras = C.bars("Average edge per call by period", [n for n, _ in r["eras"]], {"Edge": [s["edge"] for _, s in r["eras"]]},
                   fmt="pct", sign_colors=True, height=340, labels=False,
-                  subtitle="How far the average call moved the right way over three months")
+                  subtitle="How far the average call moved the right way over three months", x_label="Period", y_label="Average edge per call")
 
     names = list(r["table"])
     seven = C.bars("Seven signals, before and since 2006", names,
                    {"1927 to 2005": [r["table"][k][0]["hit"] - 0.5 for k in names], "Since 2006": [r["table"][k][1]["hit"] - 0.5 for k in names]},
                    fmt="pct1", horizontal=True, height=460, colors={"1927 to 2005": "s1", "Since 2006": "s2"},
-                   subtitle="Share of calls that were right, in points above or below a 50% coin flip")
+                   subtitle="Share of calls that were right, in points above or below a 50% coin flip", x_label="Points above or below 50%", y_label="Signal")
     g = r["grid"]
     lo = min(float(x.min().min()) for x in g.values())
     hi = max(float(x.max().max()) for x in g.values())
@@ -70,7 +70,7 @@ def sector_momentum(ctx) -> Study:
     heat = {label: C.heatmap(f"Every version of the rule, {label.lower()}", [f"{h} mo" for h in momentum.HOLDS],
                              [f"Past {n} month{'s' if n > 1 else ''}" for n in momentum.LOOKBACKS], g[key].to_numpy(), fmt="pct1",
                              vmin=0.5 - span, vmax=0.5 + span, height=390,
-                             subtitle="Share right. Rows: how far back to rank sectors. Columns: how long each call is held")
+                             subtitle="Share right. Rows: how far back to rank sectors. Columns: how long each call is held", x_label="How long each call is held", y_label="How far back sectors are ranked")
             for label, key in (("Since 2006", "after"), ("1927 to 2005", "before"))}
     worse = int((g["after"] < g["before"]).sum().sum())
     cells = g["after"].size

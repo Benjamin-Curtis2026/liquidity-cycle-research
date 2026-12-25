@@ -23,14 +23,14 @@ def cross_asset_risk(ctx) -> Study:
         pct_bars = C.bars("Where each indicator sits in its recent range", ct["Indicator"].tolist(),
                           {"Percentile": ct["Percentile"].tolist()}, fmt="pct0", horizontal=True, height=300, labels=True,
                           colors={"Percentile": "s1"}, xmin=0, xmax=1, hlines=[{"y": 0.5, "label": "Median"}],
-                          subtitle="Percentile of the latest reading within up to five years of history")
+                          subtitle="Percentile of the latest reading within up to five years of history", x_label="Percentile (0% = lowest, 100% = highest)", y_label="Indicator")
         rows = [[r["Indicator"], Table.num(r["Latest"]), Table.date(r["As of"]), Table.num(r["13W change"], 2, True),
                  (fmt.ordinal(r["Percentile"]), r["Percentile"]), Table.num(r["z-score"], 2, True),
                  (f"{r['Window low']:.2f} to {r['Window high']:.2f}", None), (f"{r['Window years']:.1f} yrs", r["Window years"])]
                 for _, r in ct.iterrows()]
-        panels = [C.panel([C.line(lbl, fred[k], c, width=1.5)], fmt="num", title=lbl)
-                  for k, lbl, c in (("VIXCLS", "VIX", "s8"), ("BAMLH0A0HYM2", "High-yield spread (%)", "s2"),
-                                    ("NFCI", "Chicago Fed NFCI (above 0 = tighter than average)", "s1")) if k in fred]
+        panels = [C.panel([C.line(lbl, fred[k], c, width=1.5)], fmt="num", title=lbl, y_label=unit)
+                  for k, lbl, c, unit in (("VIXCLS", "VIX", "s8", "Index"), ("BAMLH0A0HYM2", "High-yield spread (%)", "s2", "Percent"),
+                                    ("NFCI", "Chicago Fed NFCI (above 0 = tighter than average)", "s1", "Index")) if k in fred]
         blocks += [Row(Chart(pct_bars), Chart(C.timeseries("Volatility, credit, and financial conditions", panels=panels,
                                                            default="5Y", height=420))),
                    Tbl(Table(["Indicator", "Latest", "As of", "13W change", "Percentile", "z-score", "Range", "Window"], rows,
@@ -62,7 +62,7 @@ def cross_asset_risk(ctx) -> Study:
         scatter = C.scatter("Return and volatility, last 52 weeks", [{
             "name": "Assets", "color": "s1", "labels": True,
             "data": [[round(r["Vol 52W"], 4), round(r["52W"], 4), r["Asset"]] for _, r in at.iterrows() if pd.notna(r["52W"])]}],
-            "pct", "pct", "Volatility", "Return", height=340)
+            "pct", "pct", "Volatility (yearly)", "Return over 52 weeks", height=340)
         blocks += [H2("Volatility, drawdowns, and risk-adjusted returns"),
                    Row(Chart(scatter), Tbl(Table(["Asset", "13W", "52W", "Vol 13W", "Vol 52W", "Sharpe 3Y", "From peak", "Max drawdown 3Y"],
                                                  rows, title="Risk table")))]
@@ -71,14 +71,14 @@ def cross_asset_risk(ctx) -> Study:
     if corr.shape[0] >= 3:
         save(ctx, corr, "correlation_matrix.csv", index=True)
         heat = C.heatmap("Correlation of weekly returns, last two years", list(corr.columns), list(corr.index),
-                         corr.to_numpy(), fmt="num2", vmin=-1, vmax=1)
+                         corr.to_numpy(), fmt="num2", vmin=-1, vmax=1, x_label="Asset", y_label="Asset")
         ctx["tools"]["heat"] = heat
     rc = risk.rolling_pair_correlations(prices, [("BTC-USD", "QQQ"), ("BTC-USD", "GLD"), ("SPY", "TLT")])
     rc = {k: v[v.index >= v.index[-1] - pd.DateOffset(years=8)] for k, v in rc.items() if len(v)}
     blocks.append(H2("Correlations"))
     if heat:
         pair = C.timeseries("Rolling 26-week correlations", default="All", height=380, fmt="num2", hlines=[{"y": 0}],
-                            series=[C.line(k, v, c) for (k, v), c in zip(rc.items(), ("s2", "s4", "s1"))]) if rc else None
+                            series=[C.line(k, v, c) for (k, v), c in zip(rc.items(), ("s2", "s4", "s1"))], y_label="Correlation (-1 to +1)") if rc else None
         blocks.append(Row(Chart(heat), Chart(pair) if pair else None))
     sb = rc.get("S&P 500 vs Long Treasuries")
     if sb is not None and len(sb):
@@ -140,13 +140,13 @@ def btc_portfolio(ctx) -> Study:
         curves[f"{b:.1%} Bitcoin".replace(".0%", "%")] = ((1 + r).cumprod() * 10000, k)
     growth = C.timeseries("Growth of $10,000 by Bitcoin weight", fmt="usd", log=True, rebase=False, default="All",
                           series=[C.line(n, s, k) for n, (s, k) in curves.items()],
-                          subtitle="The rest split 60/40 between SPY and AGG; rebalanced quarterly; log scale")
+                          subtitle="The rest split 60/40 between SPY and AGG; rebalanced quarterly; log scale", y_label="Value of $10,000")
     dd = C.timeseries("Drawdown from peak", fmt="pct", default="All", height=280,
-                      series=[C.line(n, s / s.cummax() - 1, k, width=1.4) for n, (s, k) in curves.items() if n in ("0% Bitcoin", "5% Bitcoin", "10% Bitcoin")])
+                      series=[C.line(n, s / s.cummax() - 1, k, width=1.4) for n, (s, k) in curves.items() if n in ("0% Bitcoin", "5% Bitcoin", "10% Bitcoin")], y_label="Fall from peak")
     reb_names = list(config.REBALANCE)
     sharpe_bars = C.bars("Sharpe ratio by Bitcoin weight and rebalancing", [f"{b:.1%}".replace(".0%", "%") for b in config.BTC_WEIGHTS],
                          {rn: g[g["rebalance"] == rn].sort_values("btc")["Sharpe"].tolist() for rn in reb_names}, fmt="num2", height=300,
-                         colors={"Monthly": "s1", "Quarterly": "s3", "Annually": "s7", "Never": "muted"})
+                         colors={"Monthly": "s1", "Quarterly": "s3", "Annually": "s7", "Never": "muted"}, x_label="Bitcoin weight", y_label="Sharpe ratio")
     rows = [[f"{r['btc']:.1%}".replace(".0%", "%"), (r["rebalance"], reb_names.index(r["rebalance"])), Table.pct(r["CAGR"], sign=False),
              Table.pct(r["Volatility"], sign=False), Table.num(r["Sharpe"]), Table.pct(r["Max drawdown"]), Table.num(r["Calmar"]),
              Table.pct(r["Worst year"])] for _, r in g.iterrows()]
@@ -155,11 +155,11 @@ def btc_portfolio(ctx) -> Study:
         r = portfolio.simulate(rets, portfolio.mix(b), 13)
         roll[f"{b:.0%} Bitcoin"] = portfolio.rolling_sharpe(r, rfw).dropna()
     roll_chart = C.timeseries("Rolling three-year Sharpe ratio", fmt="num2", default="All", height=280,
-                              series=[C.line("0% Bitcoin", roll["0% Bitcoin"], "muted"), C.line("5% Bitcoin", roll["5% Bitcoin"], "s2")])
+                              series=[C.line("0% Bitcoin", roll["0% Bitcoin"], "muted"), C.line("5% Bitcoin", roll["5% Bitcoin"], "s2")], y_label="Sharpe ratio")
     rc_bars = C.bars("Share of portfolio risk at a 5% Bitcoin weight", ["Stocks (SPY)", "Bonds (AGG)", "Bitcoin"],
                      {"Weight": [portfolio.mix(0.05)[k] for k in ("stocks", "bonds", "bitcoin")],
                       "Share of risk": [rc[k] for k in ("stocks", "bonds", "bitcoin")]}, fmt="pct0", height=260, labels=True,
-                     colors={"Weight": "muted", "Share of risk": "s2"})
+                     colors={"Weight": "muted", "Share of risk": "s2"}, x_label="Holding", y_label="Share of portfolio")
     blocks = [Chart(growth),
               Row(Chart(sharpe_bars), Chart(rc_bars)),
               Row(Chart(dd), Chart(roll_chart)),

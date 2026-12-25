@@ -35,7 +35,7 @@ def structure_chart(name: str, w_full: pd.DataFrame, ev_by_ma: dict, supports: p
     hl = [{"y": float(r["price"]), "label": f"{r['level']}: {px(float(r['price']))}", "color": "expand", "pos": "start"}
           for _, r in supports.head(2).iterrows()]
     return C.timeseries(f"{name}: weekly structure", series=series, fmt="price", log=True, default="All",
-                        hlines=hl, height=380, subtitle="Dots mark retests that met the study's rules; dashed lines are the nearest supports")
+                        hlines=hl, height=380, subtitle="Dots mark retests that met the study's rules; dashed lines are the nearest supports", y_label="Price (U.S. dollars)")
 
 
 def ma_retracements(ctx) -> Study:
@@ -198,14 +198,14 @@ def fear_and_greed(ctx) -> Study:
         regime_opts[name] = C.bars(f"{name}: average return after each sentiment regime", tbl["Regime"].tolist(),
                                    {h: tbl[f"Avg {h}"].tolist() for h in hz}, fmt="pct", height=320,
                                    colors={"1 month": "s1", "3 months": "s3", "6 months": "s2", "12 months": "s7"},
-                                   subtitle=f"Days classified by the {iname}; 'All days' is the baseline")
+                                   subtitle=f"Days classified by the {iname}; 'All days' is the baseline", x_label="Mood of the market that day", y_label="Average return")
         if t in ("BTC-USD", "SPY"):
             wk = close.resample("W-FRI").last()
             sw = sent.resample("W-FRI").last()
             hist_opts[name] = C.timeseries(f"{name} and the {iname.lower() if iname.startswith('Equity') else iname}", height=440, default="All", panels=[
-                C.panel([C.line(name, wk, C.color_for(name))], fmt="price", log=True, weight=1.4, title=f"{name}, weekly, log scale"),
+                C.panel([C.line(name, wk, C.color_for(name))], fmt="price", log=True, weight=1.4, title=f"{name}, weekly, log scale", y_label="Price ($)"),
                 C.panel([C.line(iname, sw, "s1", width=1.4)], fmt="idx", title="Sentiment index (below 25 = extreme fear, above 75 = extreme greed)",
-                        hlines=[{"y": 25, "label": "Extreme fear"}, {"y": 75, "label": "Extreme greed"}], ymin=0, ymax=100)])
+                        hlines=[{"y": 25, "label": "Extreme fear"}, {"y": 75, "label": "Extreme greed"}], ymin=0, ymax=100, y_label="Index (0 to 100)")])
         for thr, lab in ((25, "Extreme fear (below 25)"), (45, "Fear (below 45)")):
             evt, summ = sentiment.event_study(close, sent, thr, hz, "6 months", dd, cooldown=dd)
             if summ.get("n", 0) == 0:
@@ -222,7 +222,7 @@ def fear_and_greed(ctx) -> Study:
             if curves is not None:
                 dca_opts[name] = C.timeseries(f"{name}: $100 a week on three rules", default="All", height=320, fmt="usd", log=True,
                                               series=[C.line(c, curves[c], k) for c, k in zip(curves.columns, ("s1", "s2", "s7"))],
-                                              subtitle="Value of the account, log scale; waiting cash earns T-bill rates")
+                                              subtitle="Value of the account, log scale; waiting cash earns T-bill rates", y_label="Account value")
                 dca_rows.append((name, curves, st_))
                 starts[name] = sentiment.dca_start_dates(close, sent, rf, rule="W-SUN" if t in config.CRYPTO else "W-FRI")
 
@@ -341,9 +341,9 @@ def seasonality_study(ctx) -> Study:
         years = f"{r.index[0]:%Y}–{r.index[-1]:%Y}"
         bar_opts[name] = C.bars(f"{name}: average return by calendar month, {years}", mt["Month"].tolist(),
                                 {"Average": mt["Average"].tolist()}, fmt="pct", sign_colors=True, height=300,
-                                subtitle="Bars above zero in teal, below in orange")
+                                subtitle="Bars above zero in teal, below in orange", x_label="Month", y_label="Average return")
         heat_opts[name] = C.heatmap(f"{name}: monthly returns by year", seasonality.MONTHS, [str(y) for y in hm.index],
-                                    hm.to_numpy(), fmt="pct", vmax=float(np.nanpercentile(np.abs(hm.to_numpy()), 95)))
+                                    hm.to_numpy(), fmt="pct", vmax=float(np.nanpercentile(np.abs(hm.to_numpy()), 95)), x_label="Month", y_label="Year")
         for _, m in mt.iterrows():
             month_rows.append([name, (m["Month"], seasonality.MONTHS.index(m["Month"])), (str(m["Years"]), m["Years"]),
                                Table.pct(m["Average"], color=True), Table.pct(m["Median"]), Table.pct(m["Positive"], 0, False),

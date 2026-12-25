@@ -62,7 +62,7 @@ def fed_policy(ctx) -> Study:
         C.line("Target, upper bound", fred["DFEDTARU"], "ink", step=True) if "DFEDTARU" in fred else None,
         C.line("2-year Treasury", fred["DGS2"], "s1") if "DGS2" in fred else None,
         C.line("10-year Treasury", fred["DGS10"], "s2") if "DGS10" in fred else None,
-        C.line("10-year real (TIPS)", fred["DFII10"], "s3", dash=True) if "DFII10" in fred else None], hlines=[{"y": 0}])
+        C.line("10-year real (TIPS)", fred["DFII10"], "s3", dash=True) if "DFII10" in fred else None], hlines=[{"y": 0}], y_label="Interest rate")
     rates["panels"][0]["series"] = [s for s in rates["panels"][0]["series"] if s]
     curve_series = []
     if "T10Y2Y" in fred:
@@ -72,7 +72,7 @@ def fed_policy(ctx) -> Study:
         curve_series.append(C.line("2-year minus fed funds", d.iloc[:, 0] - d.iloc[:, 1], "s2"))
     curve = C.timeseries("Curve slope and market-implied direction", fmt="pp", default="10Y", height=300,
                          series=curve_series, hlines=[{"y": 0}],
-                         subtitle="A negative 2-year minus fed funds spread is consistent with markets pricing cuts")
+                         subtitle="A negative 2-year minus fed funds spread is consistent with markets pricing cuts", y_label="Percentage points")
 
     trows = []
     usd = table["Indicator"].str.contains(r"\$bn")
@@ -109,7 +109,7 @@ def fed_policy(ctx) -> Study:
         blocks += [H2("How markets move on decision days"),
                    Chart(C.bars("Average return on FOMC decision days", groups, bar_series, fmt="pct", height=300,
                                 colors={"BTC-USD": "s2", "QQQ": "s3", "SPY": "s1", "TLT": "s8"},
-                                subtitle="Prior close to decision-day close; statements are released at 2:00 p.m. ET")),
+                                subtitle="Prior close to decision-day close; statements are released at 2:00 p.m. ET", x_label="Type of decision", y_label="Average one-day return")),
                    Tbl(Table(["Asset", "Decision", "n", "Avg day 0", "Day 0 up", "Avg day 0 to +5", "Baseline, any day"],
                              ev_rows, title="Decision-day returns", note="Hikes and cuts cluster in a few cycles, so their averages rest on few observations.",
                              text_cols=(0, 1)))]
@@ -147,7 +147,7 @@ def rate_expectations(ctx) -> Study:
             C.band("10th to 90th percentile", path.set_index("meeting")["p10"], path.set_index("meeting")["p90"], "s1"),
             C.line("Expected", path.set_index("meeting")["expected"], "s1", width=2.4),
             C.line("Most likely", path.set_index("meeting")["mode"], "s3", dash=True)],
-            hlines=[{"y": current, "label": f"Today {current:.2f}%"}], subtitle="From Kalshi contracts on each upcoming FOMC meeting")
+            hlines=[{"y": current, "label": f"Today {current:.2f}%"}], subtitle="From Kalshi contracts on each upcoming FOMC meeting", x_label="Fed meeting", y_label="Fed funds upper bound")
         for s in fan["panels"][0]["series"]:
             s["symbols"] = True
         dist_opts = {}
@@ -157,7 +157,7 @@ def rate_expectations(ctx) -> Study:
             dist_opts[fmt.date(r["meeting"])] = C.bars(
                 f"Probability distribution after the {fmt.date(r['meeting'])} meeting", [f"{lvl:.2f}%" for lvl in d.index],
                 {"Probability": d.tolist()}, fmt="pct0", height=280, labels=True, colors={"Probability": "s1"},
-                subtitle=f"Expected {r['expected']:.2f}%; today {current:.2f}%")
+                subtitle=f"Expected {r['expected']:.2f}%; today {current:.2f}%", x_label="Fed funds upper bound after the meeting", y_label="Probability")
         dist = C.variants(dist_opts, "Meeting")
         fed_tools = [fan, dist]
         ptab = Table(["Meeting", "Expected", "Most likely", "10th–90th percentile", "Below today", "Above today"],
@@ -184,7 +184,7 @@ def rate_expectations(ctx) -> Study:
         headline_bits.insert(0, f"{src} prices {fmt.article(p_txt)} {p_txt} probability of {phrase} on {fmt.date(meeting)}.")
         stats.insert(0, Stat(snapshot.odds_label(top), p_txt, f"{src}, {fmt.date(meeting)}"))
         odds = C.bars(f"Odds for the {fmt.date(meeting)} decision", list(b.index), {k: v.tolist() for k, v in buckets.items()},
-                      fmt="pct0", height=280, labels=True, colors={"Kalshi": "s1", "Polymarket": "s7"})
+                      fmt="pct0", height=280, labels=True, colors={"Kalshi": "s1", "Polymarket": "s7"}, x_label="Decision", y_label="Probability")
         save(ctx, pd.DataFrame(buckets).rename_axis("Outcome").reset_index(), "next_meeting_odds.csv")
         ctx["home"]["metrics"]["fomc"] = Stat(snapshot.odds_label(top), p_txt, f"{src}, {fmt.date(meeting)}",
                                              href="research/rate-expectations.html")
@@ -207,7 +207,7 @@ def rate_expectations(ctx) -> Study:
         taylor = C.timeseries("Policy rate vs. Taylor-type rules", fmt="rate", default="10Y", height=320,
                               series=[C.line("Fed funds target, midpoint", tr["actual"], "ink", step=True, width=2.4)]
                               + [C.line(n, tr[n], k, dash=i > 0) for i, (n, k) in enumerate(zip(config.TAYLOR_RULES, ("s1", "s3", "s2")))],
-                              subtitle="Core PCE inflation and the output gap against CBO potential GDP")
+                              subtitle="Core PCE inflation and the output gap against CBO potential GDP", y_label="Interest rate")
         rows = [[n, (f"{r:.1f}%", r), (str(a), a), (str(b), b), Table.num(latest[n]), Table.num(latest["actual"]),
                  Table.num(latest["actual"] - latest[n], 2, True)] for n, (r, a, b) in config.TAYLOR_RULES.items()]
         save(ctx, tr.reset_index(), "taylor_rules.csv")
@@ -226,14 +226,14 @@ def rate_expectations(ctx) -> Study:
     infl = [C.line(n, yoy(fred[k]), c) for k, n, c in (("CPIAUCSL", "CPI", "muted"), ("CPILFESL", "Core CPI", "s1"), ("PCEPILFE", "Core PCE", "s2")) if k in fred]
     labor_panels = []
     if "UNRATE" in fred:
-        labor_panels.append(C.panel([C.line("Unemployment rate", fred["UNRATE"], "s1")], fmt="rate", title="Unemployment rate"))
+        labor_panels.append(C.panel([C.line("Unemployment rate", fred["UNRATE"], "s1")], fmt="rate", title="Unemployment rate", y_label="% of labor force"))
     if "SAHMREALTIME" in fred:
         labor_panels.append(C.panel([C.line("Sahm rule", fred["SAHMREALTIME"], "s2")], fmt="pp", title="Real-time Sahm rule (0.50 = recession signal)",
-                                    hlines=[{"y": 0.5, "label": "0.50"}]))
+                                    hlines=[{"y": 0.5, "label": "0.50"}], y_label="Percentage points"))
     charts_row = []
     if infl:
         charts_row.append(Chart(C.timeseries("Inflation, year over year", series=infl, fmt="pct", default="10Y", height=320,
-                                             hlines=[{"y": 0.02, "label": "2% target"}])))
+                                             hlines=[{"y": 0.02, "label": "2% target"}], y_label="Change from a year earlier")))
     if labor_panels:
         charts_row.append(Chart(C.timeseries("Labor market", panels=labor_panels, default="10Y", height=320)))
     if charts_row:
@@ -243,7 +243,7 @@ def rate_expectations(ctx) -> Study:
         blocks.append(Chart(C.timeseries("Probability of recession within 12 months", fmt="pct", default="All", height=300,
                                          series=[C.line("Yield-curve model", rp, "s8", area=True)], bands=rec_bands,
                                          hlines=[{"y": 0.3, "label": "30%"}], band_label="NBER recession",
-                                         subtitle="Probit on the 10-year minus 3-month spread; shaded months are NBER recessions")))
+                                         subtitle="Probit on the 10-year minus 3-month spread; shaded months are NBER recessions", y_label="Probability of recession")))
         stats.append(Stat("Recession probability", fmt.pct(rp.iloc[-1], 0, False), f"Yield-curve model, {rp.index[-1]:%B %Y}"))
         ctx["home"]["metrics"]["recession"] = Stat("Recession odds, 12 months", fmt.pct(rp.iloc[-1], 0, False),
                                                   "Yield-curve model", "up" if rp.iloc[-1] < 0.3 else "down",

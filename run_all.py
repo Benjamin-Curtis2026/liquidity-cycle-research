@@ -59,7 +59,7 @@ TABS = [
                       ("Bitcoin in a 60/40 portfolio", "research/btc-portfolio.html"),
                       ("Digital gold or tech stock?", "research/btc-factors.html")]),
     ("sentiment", "Sentiment", [("Buying fear", "research/fear-and-greed.html"),
-                                ("Bitcoin's halving cycle", "research/halving-cycles.html"),
+                                ("Bitcoin's four-year cycle", "research/halving-cycles.html"),
                                 ("DCA calculator", "tools.html#dca")]),
 ]
 HOOKS = {

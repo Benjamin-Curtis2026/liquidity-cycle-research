@@ -95,28 +95,30 @@ def markers(name: str, s: pd.Series, color: str | None = None, labels: list[str]
 # ---------------------------------------------------------------------------
 def panel(series: list[dict], fmt: str = "num", log: bool = False, hlines: list | None = None,
           bands: list | None = None, title: str | None = None, weight: float = 1.0,
-          ymin=None, ymax=None, vlines: list | None = None) -> dict:
+          ymin=None, ymax=None, vlines: list | None = None, y_label: str | None = None) -> dict:
     return {"series": [s for s in series if s and s.get("data")], "fmt": fmt, "log": log,
             "hlines": hlines or [], "bands": bands or [], "title": title, "weight": weight,
-            "min": ymin, "max": ymax, "vlines": vlines or []}
+            "min": ymin, "max": ymax, "vlines": vlines or [], "yLabel": y_label}
 
 
 def timeseries(title: str, panels: list[dict] | None = None, series: list[dict] | None = None,
                fmt: str = "num", log: bool = False, bands: list | None = None, hlines: list | None = None,
                ranges=("1Y", "3Y", "5Y", "10Y", "All"), default: str = "All", rebase: bool = False,
                height: int = 340, numeric_x: bool = False, x_fmt: str | None = None,
-               subtitle: str | None = None, band_label: str | None = None, vlines: list | None = None) -> dict:
+               subtitle: str | None = None, band_label: str | None = None, vlines: list | None = None,
+               x_label: str = "Date", y_label: str | None = None, x_axis: dict | None = None) -> dict:
     if panels is None:
-        panels = [panel(series or [], fmt=fmt, log=log, hlines=hlines, bands=bands, vlines=vlines)]
+        panels = [panel(series or [], fmt=fmt, log=log, hlines=hlines, bands=bands, vlines=vlines, y_label=y_label)]
     return {"kind": "timeseries", "title": title, "subtitle": subtitle, "panels": panels,
             "ranges": [] if numeric_x else list(ranges or []), "range": default, "rebase": rebase,
-            "height": height, "numericX": numeric_x, "xFmt": x_fmt, "bandLabel": band_label}
+            "height": height, "numericX": numeric_x, "xFmt": x_fmt, "bandLabel": band_label, "xLabel": x_label, "xAxis": x_axis}
 
 
 def bars(title: str, categories: list, series: dict[str, list], fmt: str = "pct",
          horizontal: bool = False, sign_colors: bool = False, stacked: bool = False,
          height: int = 300, colors: dict | None = None, subtitle: str | None = None,
-         hlines: list | None = None, labels: bool = False, xmin=None, xmax=None) -> dict:
+         hlines: list | None = None, labels: bool = False, xmin=None, xmax=None,
+         x_label: str | None = None, y_label: str | None = None) -> dict:
     out = []
     for i, (name, vals) in enumerate(series.items()):
         out.append({"name": name, "data": [_r(v) for v in vals],
@@ -124,11 +126,12 @@ def bars(title: str, categories: list, series: dict[str, list], fmt: str = "pct"
     return {"kind": "bars", "title": title, "subtitle": subtitle, "categories": [str(c) for c in categories],
             "series": out, "fmt": fmt, "horizontal": horizontal, "signColors": sign_colors,
             "stacked": stacked, "height": height, "hlines": hlines or [], "labels": labels,
-            "min": xmin, "max": xmax}
+            "min": xmin, "max": xmax, "xLabel": x_label, "yLabel": y_label}
 
 
 def heatmap(title: str, x: list, y: list, matrix, fmt: str = "num2", vmin=None, vmax=None,
-            diverging: bool = True, height: int | None = None, subtitle: str | None = None) -> dict:
+            diverging: bool = True, height: int | None = None, subtitle: str | None = None,
+            x_label: str | None = None, y_label: str | None = None) -> dict:
     m = np.asarray(matrix, dtype=float)
     data = [[j, i, _r(m[i, j], 4)] for i in range(m.shape[0]) for j in range(m.shape[1])
             if not np.isnan(m[i, j])]
@@ -139,7 +142,8 @@ def heatmap(title: str, x: list, y: list, matrix, fmt: str = "num2", vmin=None, 
         vmin = -vmax if diverging else float(np.nanmin(finite))
     return {"kind": "heatmap", "title": title, "subtitle": subtitle, "x": [str(v) for v in x],
             "y": [str(v) for v in y], "data": data, "fmt": fmt, "min": vmin, "max": vmax,
-            "diverging": diverging, "height": height or max(260, (28 if len(y) <= 16 else 20) * len(y) + 110)}
+            "diverging": diverging, "height": height or max(260, (28 if len(y) <= 16 else 20) * len(y) + 128),
+            "xLabel": x_label, "yLabel": y_label}
 
 
 def scatter(title: str, series: list[dict], x_fmt: str, y_fmt: str, x_name: str, y_name: str,
