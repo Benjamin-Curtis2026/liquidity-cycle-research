@@ -60,12 +60,11 @@ def housing_outlook(ctx) -> dict:
     now, rate, W = res["now"], res["rate"], res["walk"]
     books = (housing.BOOK_PRICE, housing.BOOK_RATE)
 
-    ledger = housing.grade(forecasts.current(ctx), inputs, today)
+    ledger = housing.grade(forecasts.load(), inputs, today)
     if forecasts.lock_enabled():
         if forecasts.issued_in_quarter(ledger, books, today).empty:
             ledger = forecasts.append(ledger, housing.ledger_rows(res, today))
         forecasts.save(ledger)
-    ctx["ledger"] = ledger
     mine = forecasts.issued_in_quarter(ledger, books, today)
     locked = len(mine) > 0
     if locked:
@@ -158,13 +157,12 @@ def housing_outlook(ctx) -> dict:
     # Downloads
     save(ctx, now.assign(latest=now["t"].astype(str), due=now["due"].astype(str)).drop(columns="t").rename_axis("target").reset_index(), "housing_outlook.csv")
     save(ctx, W.assign(t=W["t"].astype(str), due=W["due"].astype(str)), "housing_backtest.csv")
-    save(ctx, ctx["ledger"].reindex(columns=forecasts.COLUMNS), "forecasts.csv")
+    save(ctx, ledger.reindex(columns=forecasts.COLUMNS), "forecasts.csv")
 
     status = {"locked": locked, "issued": pd.Timestamp(mine["issued"].iloc[0]) if locked else None, "next": _next_lock(today), "started": started,
               "t": now["t"].iloc[0], "due": months(now["due"].iloc[0])}
     cities = [{"name": r["name"], "call": r["call"], "forecast": float(r["forecast"]), "lo": float(r["lo"]), "hi": float(r["hi"]), "now": float(r["now"])}
               for _, r in now.iterrows()]
-    ctx["home"]["housing"] = {"cities": cities, "rate": rate, "due": status["due"], "record": rec}
     return {"status": status, "headline": headline(now, rate), "cities": cities, "rate": rate, "charts": charts, "details": [test, no_call, track],
             "doc": "17-housing-outlook.md",
-            "downloads": [("Current outlook (CSV)", "housing_outlook.csv"), ("Every forecast since 1990 (CSV)", "housing_backtest.csv"), ("Call ledger (CSV)", "forecasts.csv")]}
+            "downloads": [("Current outlook (CSV)", "housing_outlook.csv"), ("Every forecast since 1990 (CSV)", "housing_backtest.csv"), ("Forecast ledger (CSV)", "forecasts.csv")]}

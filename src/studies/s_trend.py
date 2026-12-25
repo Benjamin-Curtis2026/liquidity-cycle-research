@@ -186,7 +186,7 @@ def fear_and_greed(ctx) -> Study:
             ctx["snap_prev"][key] = float(prev.iloc[-1])
         cur_stats.append((label, s, reg))
 
-    regime_opts, hist_opts, dca_opts, ev_rows, recent, dca_rows, regime_all = {}, {}, {}, [], [], [], []
+    regime_opts, hist_opts, dca_opts, starts, ev_rows, recent, dca_rows, regime_all = {}, {}, {}, {}, [], [], [], []
     ef_results = []
     for t, sent, hz, iname, dd in pairs:
         name = short(asset_name(t))
@@ -223,15 +223,18 @@ def fear_and_greed(ctx) -> Study:
                                               series=[C.line(c, curves[c], k) for c, k in zip(curves.columns, ("s1", "s2", "s7"))],
                                               subtitle="Value of the account, log scale; waiting cash earns T-bill rates")
                 dca_rows.append((name, curves, st_))
+                starts[name] = sentiment.dca_start_dates(close, sent, rf, rule="W-SUN" if t in config.CRYPTO else "W-FRI")
 
     sig = [r for r in ef_results if r.get("n", 0) >= 5 and r.get("p", 1) < 0.05 and r["Avg 6 months"] > r["Baseline 6 months"]]
     beat = [r for r in ef_results if r.get("n", 0) >= 5 and r["Avg 6 months"] > r["Baseline 6 months"]]
     n = len([r for r in ef_results if r.get("n", 0) >= 5])
-    dca_txt = ""
+    dca_txt = plain = ""
     for name, curves, st_ in dca_rows:
         if name == "Bitcoin":
             diff = st_.iloc[-1]["Ending value"] / st_.iloc[0]["Ending value"] - 1
-            dca_txt = f" Buying Bitcoin only in extreme fear ended {pct(abs(diff), 0, False)} {'ahead of' if diff > 0 else 'behind'} buying every week."
+            side = "ahead of" if diff > 0 else "behind"
+            dca_txt = f" Saving up and buying Bitcoin only in extreme fear ended {pct(abs(diff), 0, False)} {side} buying every week with the same money."
+            plain = f"Saving up cash to buy Bitcoin only in extreme fear ended {pct(abs(diff), 0, False)} {side} just buying every week."
     if len(sig) > n / 2:
         verdict = Verdict("Supported", "supported", f"Entries into extreme fear beat random days significantly for {len(sig)} of {n} assets.{dca_txt}")
     elif sig or len(beat) > n / 2:
@@ -248,13 +251,13 @@ def fear_and_greed(ctx) -> Study:
     for name, curves, st_ in dca_rows:
         if name == "Bitcoin":
             diff = st_.iloc[-1]["Ending value"] / st_.iloc[0]["Ending value"] - 1
-            stats.append(Stat("Bitcoin, extreme-fear DCA", pct(diff), "Ending value vs buying every week", "up" if diff > 0 else "down"))
+            stats.insert(0, Stat("Bitcoin, saving up for extreme fear", pct(diff), "Ending value vs buying every week, same money in", "up" if diff > 0 else "down"))
 
     cur_table = Table(["Index", "Latest", "Regime", "30-day average", "1-year range"],
                       [[label, (f"{s.iloc[-1]:.0f}", float(s.iloc[-1])), (reg, None), (f"{s.iloc[-30:].mean():.0f}", None),
                         (f"{s[s.index >= s.index[-1] - pd.Timedelta(days=365)].min():.0f} to {s[s.index >= s.index[-1] - pd.Timedelta(days=365)].max():.0f}", None)]
                        for label, s, reg in cur_stats], title="Current readings", sortable=False, text_cols=(0, 2))
-    blocks = [Chart(C.variants(regime_opts, "Asset")), Tbl(cur_table)]
+    blocks = [H2("Average returns after each reading"), Chart(C.variants(regime_opts, "Asset")), Tbl(cur_table)]
     if hist_opts:
         blocks += [H2("Sentiment history"), Chart(C.variants(hist_opts, "Market"))]
     blocks += [H2("Buying the first day of fear"),
@@ -277,10 +280,17 @@ def fear_and_greed(ctx) -> Study:
                                        (f"${r['Contributed']:,.0f}", r["Contributed"]), (f"${r['Ending value']:,.0f}", r["Ending value"]),
                                        Table.pct(r["Money-weighted return"]), Table.pct(r["Average cost vs. average price"])])
         save(ctx, pd.concat([s.assign(Asset=n) for n, _, s in dca_rows]), "sentiment_dca.csv")
-        blocks += [H2("Dollar-cost averaging by sentiment"), Chart(C.variants(dca_opts, "Asset")),
-                   Tbl(Table(["Asset", "Rule", "Weeks buying", "Contributed", "Ending value", "Money-weighted return", "Average cost vs. average price"],
-                             dca_table_rows, title="Results", note="Try other thresholds and start years in the [DCA calculator](../tools.html#dca).",
-                             text_cols=(0, 1)))]
+        name, _, st_ = dca_rows[0]
+        ef, wins = st_.iloc[-1], starts[name]
+        same_money = (f"Each rule sets aside the same $100 a week. When a rule isn't buying, its cash waits and earns interest. At the next fear reading, "
+                      f"**all of it goes in at once**, so nobody is short on money. For {name} in extreme fear, the longest wait was {int(ef['Longest wait (weeks)'])} weeks "
+                      f"and the largest catch-up buy was ${ef['Largest buy']:,.0f}.")
+        when = (f"**Does the starting date matter?** I repeated it from every possible starting week. Waiting for extreme fear came out ahead in "
+                + " and ".join(f"{(v > 0).sum()} of {len(v)} for {k}" for k, v in starts.items() if len(v)) + ".") if len(wins) else ""
+        blocks = [H2("Same money, three rules"), P(same_money), Chart(C.variants(dca_opts, "Asset")),
+                  Tbl(Table(["Asset", "Rule", "Weeks buying", "Contributed", "Ending value", "Money-weighted return", "Average cost vs. average price"],
+                            dca_table_rows, title="Results", note="Try other thresholds and start years in the [DCA calculator](../tools.html#dca).",
+                            text_cols=(0, 1)))] + ([P(when)] if when else []) + blocks
     if comps is not None and not comps.dropna(how="all").empty:
         last = comps.dropna(how="all").iloc[-1]
         blocks.append(Tbl(Table(["Equity composite component", "Score (0 = most fearful)"],
@@ -298,7 +308,7 @@ def fear_and_greed(ctx) -> Study:
             "cards": [{"title": "Current readings", "text": "; ".join(f"{l}: {s.iloc[-1]:.0f} ({r.lower()})" for l, s, r in cur_stats) + "."},
                       {"title": "Does buying fear pay?", "text": verdict.headline}]}
     return Study("fear-and-greed", FG_TITLE, FG_Q, "timing", verdict, stats, blocks, doc="08-buying-fear.md",
-                 card=verdict.headline.split(".")[0] + ".",
+                 card=verdict.headline.split(".")[0] + ".", plain=plain,
                  downloads=[("Regime returns", "sentiment_regimes.csv"), ("Entry events", "sentiment_events.csv"),
                             ("DCA results", "sentiment_dca.csv"), ("Crypto Fear & Greed history", "crypto_fear_greed.csv")])
 

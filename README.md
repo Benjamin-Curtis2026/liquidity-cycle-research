@@ -4,18 +4,11 @@ Weekly research on Federal Reserve liquidity, interest rates, and the crypto and
 
 **Live site: [benjamin-curtis2026.github.io/liquidity-cycle-research](https://benjamin-curtis2026.github.io/liquidity-cycle-research/)**
 
-Every Monday, GitHub Actions downloads fresh data, reruns all fifteen studies, and republishes an interactive site. Each study answers a stated question with a verdict (Supported, Mixed, or Not supported) computed from the data by a published rule, so results update as new data arrives.
+Every Monday, GitHub Actions downloads fresh data, reruns all fifteen studies, and republishes an interactive site. Each study answers a stated question with a verdict (Supported, Mixed, Faded, or Not supported) computed from the data by a published rule, so results update as new data arrives.
 
-## Forecasts
+## Housing forecast
 
-[Sector calls](https://benjamin-curtis2026.github.io/liquidity-cycle-research/forecasts.html): each month, two methods rank the S&P 500 sectors for the next 13 weeks.
-
-- **Model:** relative momentum plus each sector's sensitivity to current moves in rates, credit, oil, and Fed liquidity.
-- **History:** the ten months since 1955 most like today, and how each sector did afterward.
-
-The first scheduled or manual build of each month locks the calls in [`history/forecasts.csv`](history), and later builds grade them against the S&P 500. The commit history shows when each call was made. [Methodology](research/15-sector-calls.md)
-
-[Housing outlook](https://benjamin-curtis2026.github.io/liquidity-cycle-research/housing.html): each quarter, a forecast of yearly home-price growth in San Antonio, Austin, and Dallas, and a likely range for the 30-year mortgage rate. Forecasts lock in the same ledger and are graded when the official figures come out. [Methodology](research/17-housing-outlook.md)
+[Housing outlook](https://benjamin-curtis2026.github.io/liquidity-cycle-research/housing.html): each quarter, a forecast of yearly home-price growth in San Antonio, Austin, and Dallas, and a likely range for the 30-year mortgage rate. The first scheduled or manual build of each quarter locks the forecasts in [`history/forecasts.csv`](history), and they are graded when the official figures come out. The commit history shows when each one was made. [Methodology](research/17-housing-outlook.md)
 
 ## Research
 
@@ -69,8 +62,8 @@ liquidity-cycle-research/
 │   ├── studies/            One builder per study: verdict, statistics, charts, tables
 │   ├── web/                Chart specifications, page model, HTML rendering
 │   ├── explorer.py         Data files for the browser tools
-│   ├── sectors.py          Sector model, historical matching, and backtests
-│   ├── forecasts.py        Call ledger: locks calls and grades them when due
+│   ├── sectors.py          Sector data and how sector picks are graded
+│   ├── forecasts.py        Forecast ledger: locks each forecast so it can be graded
 │   ├── housing.py          Home-price and mortgage-rate forecasts, ranges, and tests
 │   ├── snapshot.py         Weekly history and "What changed this week"
 │   └── ...                 Analysis modules (liquidity, technicals, portfolio, capex, ...)
@@ -101,7 +94,7 @@ Tickers, baskets, and every parameter (moving-average windows, retracement band,
 
 ## Data
 
-- Federal Reserve Bank of St. Louis, FRED: 46 series covering the Fed balance sheet, ECB and Bank of Japan assets, exchange rates, policy rates, Treasury yields, inflation, labor, GDP, credit spreads, volatility, financial conditions, the dollar, oil, metro home prices (FHFA), and mortgage rates (Freddie Mac).
+- Federal Reserve Bank of St. Louis, FRED: 40 series covering the Fed balance sheet, ECB and Bank of Japan assets, exchange rates, policy rates, Treasury yields, inflation, labor, GDP, credit spreads, volatility, financial conditions, the dollar, oil, metro home prices (FHFA), and mortgage rates (Freddie Mac).
 - Yahoo Finance via `yfinance`: split- and dividend-adjusted daily prices.
 - Kalshi and Polymarket public market-data APIs: Fed rate and decision contracts.
 - Alternative.me: Crypto Fear & Greed Index.

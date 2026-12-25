@@ -231,7 +231,7 @@ def french_monthly(name: str) -> pd.DataFrame:
 
 
 def load_sector_inputs() -> dict:
-    """Everything the sector calls need: fund prices since 1998, long FRED histories, French industries."""
+    """Sector fund prices since 1998 and French's industry returns since 1926."""
     prices = {}
     for t in list(config.SECTORS) + [config.SECTOR_BENCH]:
         try:
@@ -239,19 +239,13 @@ def load_sector_inputs() -> dict:
         except Exception as err:  # noqa: BLE001
             log.error("Sector prices %s unavailable: %s", t, err)
         time.sleep(0.25)
-    fred = {}
-    for sid, start in config.SECTOR_FRED.items():
-        try:
-            fred[sid] = fred_series(sid, start)
-        except Exception as err:  # noqa: BLE001
-            log.error("FRED %s unavailable for the sector calls: %s", sid, err)
     french = {}
     for name in (config.FRENCH_INDUSTRIES, config.FRENCH_FACTORS):
         try:
             french[name] = french_monthly(name)
         except Exception as err:  # noqa: BLE001
             log.error("French %s unavailable: %s", name, err)
-    return {"prices": prices, "fred": fred, "french": french}
+    return {"prices": prices, "french": french}
 
 
 def load_housing_inputs() -> dict:

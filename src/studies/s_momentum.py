@@ -3,14 +3,16 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .. import config, fmt, momentum, sectors
+from .. import config, data, fmt, momentum, sectors
 from ..web import charts as C
 from ..web.model import H2, Chart, P, Row, Stat, Study, Table, Tbl, Verdict, unavailable
-from .common import save, sector_inputs
+from .common import save
 
 MO_TITLE = "Does sector momentum still work?"
 MO_Q = "For most of the last century, the sectors that led over the past year tended to keep leading. Do they still?"
 DOC = "16-sector-momentum.md"
+# Final result of a retired model, from its last build in December 2026 (see the methodology for the code)
+MACRO_MODEL = {"right": 744, "calls": 1494}
 
 
 def _p1(v) -> str:
@@ -24,14 +26,14 @@ def verdict_for(b: dict, a: dict) -> Verdict:
     if late == "Beats random picks":
         return Verdict("Still works", "supported", since + ", still better than chance.")
     if early == "Beats random picks":
-        return Verdict("Faded", "rejected", since + ", close enough to a coin flip that it could be luck.")
+        return Verdict("Faded", "faded", since + ", close enough to a coin flip that it could be luck.")
     return Verdict("Not supported", "rejected", since + ". Neither period clearly beats chance.")
 
 
 def sector_momentum(ctx) -> Study:
-    inputs = sector_inputs(ctx)
+    inputs = data.load_sector_inputs()
     W = sectors.weekly_closes(inputs["prices"])
-    panel, mkt, _, source = sectors.history_panel(inputs.get("french", {}), W)
+    panel, mkt, source = sectors.history_panel(inputs.get("french", {}), W)
     if source != "french":
         return unavailable("sector-momentum", MO_TITLE, MO_Q, "timing", DOC, "The long-run industry data was unavailable for this build.")
     r = momentum.run(panel, mkt, W)
@@ -98,7 +100,10 @@ def sector_momentum(ctx) -> Study:
         P("**The idea:** winners keep winning. Every month, rank the sectors by their return over the past year. Expect the top three to beat the market "
           "over the next three months and the bottom three to trail it. If momentum is real, those calls should be right clearly more than half the time."),
         Chart(rolling), Row(Chart(growth), Chart(eras)),
-        H2("Is the fade real?", "fade"), P(sure), Chart(C.variants(heat, "Period")),
+        H2("Is the fade real?", "fade"), P(sure),
+        P("**A more complicated model did no better.** I also built one that added interest rates, credit, oil, and Fed liquidity to momentum. "
+          f"From 2006 to 2026 it was right {_p1(MACRO_MODEL['right'] / MACRO_MODEL['calls'])} of the time on {MACRO_MODEL['calls']:,} calls."),
+        Chart(C.variants(heat, "Period")),
         H2("How I picked the rule", "signals"),
         P("Testing many ideas and showing only the best one makes luck look like skill. So I tested seven published signals on 1927 to 2005 only, "
           f"picked the strongest, {momentum.LEAD}, and then checked it once on the years since 2006. All seven are shown here."),
@@ -112,7 +117,7 @@ def sector_momentum(ctx) -> Study:
                   note="Edge is the return against the market over three months, with the sign flipped for sectors expected to trail. "
                        "The last row uses the actual sector funds, graded against the S&P 500 after 13 weeks.")),
         Tbl(Table(["Sector", "Past year", "vs S&P 500", "Momentum says"], now_rows, title="Where sectors stand today",
-                  note=f"Total return over the 52 weeks to {fmt.date(W.index[-1])}. Shown for reference; the results above are why this is not one of the site's calls.",
+                  note=f"Total return over the 52 weeks to {fmt.date(W.index[-1])}. Shown for reference, not as a recommendation.",
                   text_cols=(0, 3), sortable=False)),
     ]
     out = pd.DataFrame([{"period": n, **{c: s[c] for c in ("calls", "hit", "rand_lo", "rand_hi", "edge", "p")}} for n, s in
@@ -123,4 +128,6 @@ def sector_momentum(ctx) -> Study:
          "sector_momentum_signals.csv")
     return Study("sector-momentum", MO_TITLE, MO_Q, "timing", verdict, stats, blocks, doc=DOC,
                  card=f"Right {_p1(b['hit'])} of the time from 1927 to 2005, and {_p1(a['hit'])} since 2006.",
+                 plain={"Still works": "It has worked for decades, and it still beats chance today.",
+                        "Faded": "It worked for decades. Since 2006 it has been close to a coin flip."}.get(verdict.tag, "It has not clearly beaten chance."),
                  downloads=[("Results by period (CSV)", "sector_momentum_periods.csv"), ("All seven signals (CSV)", "sector_momentum_signals.csv")])

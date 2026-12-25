@@ -7,9 +7,13 @@ the next build (local or GitHub Actions) picks them up.
 AUTHOR = "Benjamin Curtis"
 SITE_TITLE = "Liquidity Cycle Research"
 SITE_DESCRIPTION = (
-    "Weekly research on Federal Reserve liquidity, interest rates, crypto, and the AI trade, plus "
-    "monthly sector calls with a public track record. Rebuilt every Monday from public data."
+    "Popular market ideas tested on real data: Fed liquidity, buying fear, sector momentum, Bitcoin, and Texas "
+    "housing, with forecasts graded in public. Rebuilt every Monday."
 )
+HOME_HEADLINE = "I test popular market ideas to see if they hold up."
+HOME_INTRO = ("I'm Benjamin Curtis, a student at The University of Texas at Austin. Each study asks one question, tests it on real data, "
+              "and gives a straight answer, even when the answer is no.")
+FEATURED = ("fear-and-greed", "sector-momentum", "btc-portfolio")   # studies shown on the front page
 REPO = "Benjamin-Curtis2026/liquidity-cycle-research"
 SITE_URL = "https://benjamin-curtis2026.github.io/liquidity-cycle-research/"
 
@@ -168,7 +172,7 @@ SEC_OCF_CONCEPT = "NetCashProvidedByUsedInOperatingActivities"
 SEC_USER_AGENT = "Liquidity Cycle Research (github.com/Benjamin-Curtis2026/liquidity-cycle-research)"
 
 # ---------------------------------------------------------------------------
-# Sector calls (forecasts page)
+# Sector momentum
 # ---------------------------------------------------------------------------
 SECTORS = {
     "XLK": "Technology", "XLF": "Financials", "XLE": "Energy", "XLV": "Health care",
@@ -177,30 +181,15 @@ SECTORS = {
 }
 SECTOR_BENCH = "SPY"
 SECTOR_START = "1998-12-01"          # Select Sector SPDR funds launched in December 1998
-SECTOR_HORIZON = 13                  # weeks; every call is graded 13 weeks after its data date
-SECTOR_TOP_N = 3                     # top 3 Overweight, bottom 3 Underweight, the rest Neutral
-SECTOR_BACKTEST_START = "2006-01-01"
-CALLS_START = "2027-01-01"           # no call is locked before this date; the first set is January 2027
-MODEL_MOMENTUM = (26, 4)             # relative return from 26 weeks ago to 4 weeks ago
-MODEL_MIN_TRAIN = 156                # weeks of history before a sector's macro fit is used
-ANALOG_K = 10                        # closest historical months used by the History column
-ANALOG_SPACING = 6                   # months between any two matches (distinct episodes)
-ANALOG_EXCLUDE = 24                  # ignore the most recent 24 months when searching
-ANALOG_HORIZON = 3                   # months of forward returns per match
-ANALOG_LONG_BACKTEST_START = "1975-01"
+SECTOR_HORIZON = 13                  # weeks each call on the funds is held
+SECTOR_TOP_N = 3                     # top 3 expected to beat the market, bottom 3 to trail it
+HOLD_MONTHS = 3                      # months each call on the industry data is held
 # Kenneth French 12-industry portfolios standing in for each sector before the funds existed
 FRENCH_INDUSTRIES = "12_Industry_Portfolios"
 FRENCH_FACTORS = "F-F_Research_Data_Factors"
 FRENCH_MAP = {
     "XLK": ["BusEq"], "XLF": ["Money"], "XLE": ["Enrgy"], "XLV": ["Hlth"], "XLY": ["Durbl", "Shops"],
     "XLP": ["NoDur"], "XLI": ["Manuf"], "XLB": ["Chems"], "XLU": ["Utils"], "XLC": ["Telcm"],
-}
-# FRED series for the sector work and how far back each is needed
-SECTOR_FRED = {
-    "DGS10": "2002-06-01", "BAA10Y": "2002-06-01", "DCOILWTICO": "2002-06-01",
-    "WALCL": "2002-12-01", "WTREGEN": "2002-12-01", "RRPONTSYD": "2002-12-01",
-    "GS10": "1950-01-01", "TB3MS": "1950-01-01", "FEDFUNDS": "1950-01-01", "BAA": "1950-01-01",
-    "CPIAUCSL": "1950-01-01", "UNRATE": "1950-01-01", "WTISPLC": "1950-01-01",
 }
 
 # ---------------------------------------------------------------------------
@@ -214,6 +203,7 @@ HOUSING_METROS = {
 }
 HOUSING_RATE = "MORTGAGE30US"        # Freddie Mac 30-year fixed average, weekly since 1971
 HOUSING_TREASURY = "DGS10"
+CALLS_START = "2027-01-01"           # no forecast is locked before this date; the first set is January 2027
 HOUSING_HORIZON = 2                  # quarters past the last published index: the quarter now starting
 HOUSING_TEST_START = "1990Q1"        # first quarter forecast in testing
 HOUSING_SPLIT = "2006Q1"             # methods are chosen on earlier quarters and scored once on later ones

@@ -1,4 +1,4 @@
-I'm Benjamin Curtis, a biochemistry major at The University of Texas at Austin, class of 2028. I built this site to test, with data, the market ideas I follow most closely: how Federal Reserve liquidity moves risk assets, what markets expect from the Fed, whether pullbacks to major weekly moving averages or fearful sentiment are worth buying, how Bitcoin fits in a portfolio, and which layers of the AI build-out are leading. Each month I also publish sector calls and keep score of them in public.
+I'm Benjamin Curtis, a biochemistry major at The University of Texas at Austin, class of 2028. I built this site to test, with data, the market ideas I follow most closely: how Federal Reserve liquidity moves risk assets, what markets expect from the Fed, whether pullbacks to major weekly moving averages or fearful sentiment are worth buying, how Bitcoin fits in a portfolio, and which layers of the AI build-out are leading. Each quarter I also publish a forecast for Texas home prices and mortgage rates, and I keep score of it in public.
 
 ### Approach
 

@@ -2,7 +2,7 @@
 
 Each month, rank ten industries by a signal known at month-end, call the top three to beat the
 market and the bottom three to trail it, and grade the calls on the following months. The industry
-returns are Kenneth French's, combined into the same sectors as the forecasts page.
+returns are Kenneth French's, combined into today's sectors.
 
 The signal was chosen on data through 2005 and then checked once on 2006 onward, so the later
 period is a fair test rather than part of the search.
@@ -92,7 +92,7 @@ def drop_test(before: pd.Series, after: pd.Series) -> dict:
     return {"drop": float(d), "p": float(2 * stats.norm.sf(abs(z)))}
 
 
-def growth(score: pd.DataFrame, panel: pd.DataFrame, hold: int = config.ANALOG_HORIZON, n: int = config.SECTOR_TOP_N) -> pd.Series:
+def growth(score: pd.DataFrame, panel: pd.DataFrame, hold: int = config.HOLD_MONTHS, n: int = config.SECTOR_TOP_N) -> pd.Series:
     """Growth of 100 from the leading sectors minus the lagging ones; overlapping months weighted equally."""
     s = score[score.index >= FIRST - 1].dropna(thresh=7)
     top = (s.rank(axis=1, ascending=False, method="first") <= n).astype(float) / n
@@ -138,7 +138,7 @@ def fund_calls(W: pd.DataFrame, start: str, h: int = config.SECTOR_HORIZON) -> p
 
 
 def run(panel: pd.DataFrame, mkt: pd.Series, W: pd.DataFrame, split: str = "2006-01") -> dict:
-    hold = config.ANALOG_HORIZON
+    hold = config.HOLD_MONTHS
     fwd, _ = forward_excess(panel, mkt, hold)
     last_before = str(pd.Period(split, "M") - 1)
     sig = signals(panel)

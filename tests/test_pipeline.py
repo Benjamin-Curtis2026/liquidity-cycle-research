@@ -86,7 +86,7 @@ SECTOR_LISTINGS = {"XLRE": "2015-10-08", "XLC": "2018-06-19"}
 
 
 def synthetic_sector_inputs(seed: int = 7) -> dict:
-    """Sector funds since 1998, long monthly FRED histories since 1950, and French-style industries."""
+    """Sector funds since 1998 and French-style industries since 1926."""
     rng = np.random.default_rng(seed)
     bday = pd.date_range(config.SECTOR_START, END, freq="B")
     prices = {}
@@ -99,31 +99,12 @@ def synthetic_sector_inputs(seed: int = 7) -> dict:
         df = pd.DataFrame({"Open": close, "High": close * 1.01, "Low": close * 0.99, "Close": close,
                            "Volume": 1e6}, index=bday)
         prices[t] = df[df.index >= SECTOR_LISTINGS.get(t, config.SECTOR_START)]
-    day = pd.date_range("2002-06-01", END, freq="B")
-    wed = pd.date_range("2002-12-18", END, freq="W-WED")
-    mon = pd.date_range("1950-01-01", END, freq="MS")
-    walk = lambda n, sd, start: start + np.cumsum(rng.normal(0, sd, n))  # noqa: E731
-    fred = {
-        "DGS10": pd.Series(np.clip(walk(len(day), 0.04, 4.0), 0.5, 8), index=day),
-        "BAA10Y": pd.Series(np.clip(walk(len(day), 0.02, 2.0), 1.2, 6), index=day),
-        "DCOILWTICO": pd.Series(np.clip(walk(len(day), 1.0, 60), 15, 140), index=day),
-        "WALCL": pd.Series(700_000 * np.exp(np.cumsum(rng.normal(0.003, 0.01, len(wed)))), index=wed),
-        "WTREGEN": pd.Series(np.clip(walk(len(wed), 20_000, 200_000), 5_000, 900_000), index=wed),
-        "RRPONTSYD": pd.Series(np.clip(walk(len(day), 10, 0), 0, 2500), index=day)[lambda x: x.index >= "2003-02-07"],
-        "GS10": pd.Series(np.clip(walk(len(mon), 0.25, 3.0), 0.5, 15), index=mon),
-        "TB3MS": pd.Series(np.clip(walk(len(mon), 0.25, 1.5), 0.0, 15), index=mon),
-        "FEDFUNDS": pd.Series(np.clip(walk(len(mon), 0.25, 1.5), 0.0, 19), index=mon)[lambda x: x.index >= "1954-07-01"],
-        "BAA": pd.Series(np.clip(walk(len(mon), 0.25, 4.5), 2, 17), index=mon),
-        "CPIAUCSL": pd.Series(24 * np.exp(np.cumsum(rng.normal(0.003, 0.003, len(mon)))), index=mon),
-        "UNRATE": pd.Series(np.clip(walk(len(mon), 0.15, 5), 2.5, 11), index=mon),
-        "WTISPLC": pd.Series(np.clip(3 * np.exp(np.cumsum(rng.normal(0.004, 0.05, len(mon)))), 1, 150), index=mon),
-    }
     months = pd.period_range("1926-07", pd.Timestamp(END).to_period("M") - 2, freq="M")
     cols = ["NoDur", "Durbl", "Manuf", "Enrgy", "Chems", "BusEq", "Telcm", "Utils", "Shops", "Hlth", "Money", "Other"]
     mkt = rng.normal(0.009, 0.045, len(months))
     ind = pd.DataFrame({c: mkt + rng.normal(0, 0.03, len(months)) for c in cols}, index=months)
     fac = pd.DataFrame({"Mkt-RF": mkt - 0.003, "SMB": 0.0, "HML": 0.0, "RF": 0.003}, index=months)
-    return {"prices": prices, "fred": fred,
+    return {"prices": prices,
             "french": {config.FRENCH_INDUSTRIES: ind, config.FRENCH_FACTORS: fac}}
 
 
@@ -286,18 +267,6 @@ def test_parse_french_reads_first_monthly_block():
     assert df.iloc[0, 0] == pytest.approx(0.0145) and np.isnan(df.iloc[0, 2])
 
 
-def test_sector_model_ignores_future_data():
-    from src import sectors
-    inp = synthetic_sector_inputs()
-    W, D = sectors.weekly_closes(inp["prices"]), sectors.weekly_drivers(inp["fred"])
-    t = W.index[-200]
-    base = sectors.SectorModel(W, D).scores(t)["score"]
-    W2, D2 = W.copy(), D.copy()
-    W2.loc[W2.index > t] *= np.linspace(1, 9, W2.shape[1])
-    D2.loc[D2.index > t] += 5
-    pd.testing.assert_series_equal(base, sectors.SectorModel(W2, D2).scores(t)["score"])
-
-
 def test_weekly_closes_handles_holidays_and_partial_weeks():
     from src import sectors
     days = pd.bdate_range("2026-12-14", "2026-12-31").drop(pd.Timestamp("2026-12-25"))
@@ -307,38 +276,20 @@ def test_weekly_closes_handles_holidays_and_partial_weeks():
     assert last("2026-12-31") == pd.Timestamp("2026-12-25")        # week still open
 
 
-def test_stale_readings_make_no_call():
-    from src import sectors
-    X = pd.DataFrame({"a": 1.0}, index=pd.period_range("2000-01", "2026-06", freq="M"))
-    assert sectors.latest_state_month(X, pd.Timestamp("2026-08-07")) == pd.Period("2026-06", "M")
-    assert sectors.latest_state_month(X, pd.Timestamp("2026-12-18")) is None
-
-
-def test_analogs_respect_spacing_and_exclusion():
+def test_forward_returns_start_after_the_month():
     from src import sectors
     inp = synthetic_sector_inputs()
-    W = sectors.weekly_closes(inp["prices"])
-    panel, mkt, feat, source = sectors.history_panel(inp["french"], W)
+    panel, mkt, source = sectors.history_panel(inp["french"], sectors.weekly_closes(inp["prices"]))
     fwd, _ = sectors.forward_excess(panel, mkt)
-    X = sectors.monthly_state(inp["fred"], feat)
-    at = pd.Period("2015-06", "M")
-    an = sectors.find_analogs(X, at, fwd.dropna(how="all").index)
-    o = sorted(m.ordinal for m in an.index)
-    assert source == "french" and len(an) == config.ANALOG_K
-    assert max(o) <= at.ordinal - config.ANALOG_EXCLUDE and min(np.diff(o)) >= config.ANALOG_SPACING
-    X2 = X.copy()
-    X2.loc[X2.index > at] += 10
-    assert list(sectors.find_analogs(X2, at, fwd.dropna(how="all").index).index) == list(an.index)
-    # forward returns start the month after the match
-    m = an.index[0]
+    m = pd.Period("1990-06", "M")
     want = (1 + panel.loc[m + 1: m + 3, "XLE"]).prod() - (1 + mkt.loc[m + 1: m + 3]).prod()
-    assert fwd.at[m, "XLE"] == pytest.approx(want)
+    assert source == "french" and fwd.at[m, "XLE"] == pytest.approx(want)
 
 
 def test_momentum_uses_only_the_past_and_grades_the_future():
     from src import momentum, sectors
     inp = synthetic_sector_inputs()
-    panel, mkt, _, _ = sectors.history_panel(inp["french"], sectors.weekly_closes(inp["prices"]))
+    panel, mkt, _ = sectors.history_panel(inp["french"], sectors.weekly_closes(inp["prices"]))
     fwd, _ = sectors.forward_excess(panel, mkt, 3)
     m = pd.Period("1980-06", "M")
     sig = momentum.signals(panel)
@@ -368,16 +319,6 @@ def test_momentum_finds_a_planted_pattern():
     assert sectors.backtest_result(st) == "Beats random picks" and st["hit"] > st["rand_hi"]
 
 
-def test_history_calls_need_the_right_sign():
-    from src import sectors
-    idx = pd.period_range("2001-01", periods=6, freq="M")
-    vals = {"XLK": .05, "XLV": .01, "XLI": -.01, "XLF": -.02, "XLB": -.03, "XLU": -.04, "XLP": -.05, "XLE": -.06}
-    fwd = pd.DataFrame({k: [v] * 6 for k, v in vals.items()}, index=idx)
-    t = sectors.analog_forecast(pd.DataFrame({"distance": range(6)}, index=idx), fwd)["tier"]
-    assert t["XLK"] == t["XLV"] == "Overweight" and t["XLI"] == "Neutral"      # third best, but it still lagged
-    assert (t[["XLU", "XLP", "XLE"]] == "Underweight").all()
-
-
 def test_call_stats_counts_edge_and_random_range():
     from src import sectors
     rng = np.random.default_rng(1)
@@ -393,7 +334,6 @@ def test_call_stats_counts_edge_and_random_range():
     assert sectors.backtest_result(st) == "No clear edge"
     skill = df.assign(excess=df["excess"] + df["tier"].map({"Overweight": .03, "Neutral": 0, "Underweight": -.03}))
     assert sectors.backtest_result(sectors.call_stats(skill)) == "Beats random picks"
-    assert sectors.call_stats(df, df)["calls"] == 720
     perfect = df.assign(score=df["excess"])
     assert sectors.call_stats(perfect)["rank"] == pytest.approx(1.0)
 
@@ -408,18 +348,47 @@ def test_no_calls_lock_before_the_start_date(monkeypatch):
     assert fx.lock_enabled()
 
 
-def test_ledger_grades_once_and_never_changes():
-    from src import forecasts as fx
-    idx = pd.date_range("2026-01-02", periods=20, freq="W-FRI")
-    W = pd.DataFrame({"XLE": np.linspace(100, 119, 20), "XLU": np.full(20, 50.0), "SPY": np.linspace(100, 109.5, 20)}, index=idx)
-    calls = pd.DataFrame({"tier": ["Overweight", "Underweight"], "name": ["Energy", "Utilities"], "score": [1.0, -1.0]}, index=["XLE", "XLU"])
-    df = fx.issue(fx.load().iloc[0:0], "sector-model", calls, idx[0], idx[0], "SPY", 13, "score")
-    assert (fx.grade(df, W.iloc[:13], idx[12])["graded"] == "").all()          # not due yet
-    g = fx.grade(df, W, idx[13])
-    assert list(g["result"]) == ["Win", "Win"]
-    assert float(g["excess"].iloc[0]) == pytest.approx(113 / 100 - 106.5 / 100, abs=1e-6)
-    pd.testing.assert_frame_equal(g, fx.grade(g, W * [3, 1, 1], idx[19]))      # later prices change nothing
-    assert fx.record(g)["wins"] == 2
+def test_waiting_for_fear_invests_the_same_money():
+    from src import sentiment
+    day = pd.date_range("2018-01-01", periods=1400, freq="D")
+    rng = np.random.default_rng(3)
+    close = pd.Series(100 * np.exp(np.cumsum(rng.normal(0.0005, 0.02, len(day)))), index=day)
+    fear = pd.Series(50.0, index=day)
+    fear.iloc[300:320] = fear.iloc[900:915] = 10.0
+    curves, st = sentiment.dca_compare(close, fear, None, rule="W-SUN")
+    every, extreme = st.iloc[0], st.iloc[2]
+    assert every["Contributed"] == extreme["Contributed"]
+    wk = close.resample("W-SUN").last()
+    buy = fear.shift(1).resample("W-SUN").last() < 25
+    waited = np.flatnonzero(buy.to_numpy())
+    assert extreme["Largest buy"] == pytest.approx(100 * max(waited[0] + 1, np.diff(waited).max()), rel=0.02)   # all waiting cash goes in at once
+    rel = sentiment.dca_start_dates(close, fear, None, rule="W-SUN")
+    assert rel.iloc[0] == pytest.approx(extreme["Ending value"] / every["Ending value"] - 1)
+    assert len(rel) == len(curves) - 104 + 1 and len(wk) >= len(curves)
+
+
+def test_front_page_figures_show_direction():
+    from src import snapshot
+    now = {"net_liq": 5890.0, "next_meeting": "2027-01-27", "top_outcome": "Hike 25 bp", "top_p": 0.86, "recession_p": 0.17, "crypto_fng": 13.0}
+    before = {"net_liq": 5875.0, "next_meeting": "2027-01-27", "top_outcome": "Hike 25 bp", "top_p": 0.76, "recession_p": 0.17, "crypto_fng": 20.0}
+    f = {x["label"]: x for x in snapshot.figures(now, {}, before)}
+    assert [x["dir"] for x in f.values()] == ["up", "up", "flat", "down"]
+    assert [x["tone"] for x in f.values()] == ["good", "bad", "flat", "bad"]     # rising hike odds are bad for stocks
+    worse = snapshot.figures({**now, "recession_p": 0.25}, {}, before)[2]
+    assert (worse["dir"], worse["tone"]) == ("up", "bad")
+    cut = [{**x, "top_outcome": "Cut 25 bp"} for x in (now, before)]
+    assert snapshot.figures(cut[0], {}, cut[1])[1]["tone"] == "good"
+    hold = [{**x, "top_outcome": "Hold"} for x in (now, before)]
+    assert snapshot.figures(hold[0], {}, hold[1])[1]["tone"] == "flat"
+    listed = {c["text"][:12]: c for c in snapshot.changes({**now, "recession_p": 0.25}, {}, before)}
+    assert listed["The odds of "]["tone"] == "bad" and listed["The yield-cu"]["tone"] == "bad" and listed["The yield-cu"]["dir"] == "up"
+    odds = f["Odds of a quarter-point Fed hike"]
+    assert odds["value"] == "86%" and odds["note"] == "Jan 27 meeting, was 76%"
+    assert snapshot.odds_label("Hold") == "Odds the Fed holds rates" and snapshot.odds_label("Cut 25 bp") == "Odds of a quarter-point Fed cut"
+    assert f["Mood in crypto"]["value"] == "Extreme fear"
+    moved = snapshot.figures(now, {}, {**before, "next_meeting": "2026-12-09"})
+    assert moved[1]["dir"] == "" and moved[1]["note"] == "Jan 27 meeting"                                            # a different meeting is not comparable
+    assert snapshot.outcome_words("Cut 50+ bp") == "a half-point cut or more" and snapshot.outcome_words("Hold") == "no change"
 
 
 def synthetic_housing_inputs(seed: int = 11) -> dict:
@@ -481,7 +450,6 @@ def test_housing_ledger_locks_quarterly_and_grades_once():
     pd.testing.assert_frame_equal(done, again)
     r = housing.record(done)
     assert r["n"] == 4 and r["prices"] == 3
-    assert forecasts.record(done)["calls"] == 0                             # housing never counts as a sector win or loss
 
 
 def test_full_build(tmp_path, monkeypatch):
@@ -520,13 +488,18 @@ def test_full_build(tmp_path, monkeypatch):
     assert (out / "data" / "assets" / "BTC-USD.json").exists() and (out / "data" / "portfolio.json").exists()
     assert (tmp_path / "history" / "weekly.csv").exists()
     index = (out / "index.html").read_text()
-    fc = (out / "forecasts.html").read_text()
-    assert "Locked" in fc and "Track record" in fc and "Test results" in fc and "What a call is" in fc and "Looking ahead" in index and 'href="forecasts.html"' in index
+    assert 'url=housing.html' in (out / "forecasts.html").read_text() and 'href="housing.html"' in index      # the old address still works
     ledger = pd.read_csv(tmp_path / "history" / "forecasts.csv")
-    assert set(ledger["book"]) == {"sector-model", "sector-history", "housing-price", "housing-rate"} and ledger["result"].isna().all()
+    assert set(ledger["book"]) == {"housing-price", "housing-rate"} and ledger["result"].isna().all()
     hs = (out / "housing.html").read_text()
-    assert "Locked" in hs and "San Antonio" in hs and "Track record" in hs and "Pending" in hs and 'href="housing.html"' in index and 'href="housing.html"' in fc
-    assert "This week" in index and 'role="tablist"' in index and "What changed" in index
+    assert "Locked" in hs and "San Antonio" in hs and "Track record" in hs and "Pending" in hs
+    mo = (out / "research" / "sector-momentum.html").read_text()
+    assert "49.8%" in mo and "1,494 calls" in mo
+    assert not any("ector call" in f.read_text() for f in out.rglob("*.html"))
+    markets = (out / "markets.html").read_text()
+    assert 'role="tablist"' in markets and "Current readings" in markets and "data-chart" in markets
+    assert "This week in figures" in index and "What changed" in index and "Start here" in index
+    assert "data-chart" not in index and index.count('class="card rcard feature"') == 3      # the front page stays light
 
 
 if __name__ == "__main__":

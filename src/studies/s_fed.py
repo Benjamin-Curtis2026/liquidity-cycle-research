@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from .. import config, expectations, fed, fmt
+from .. import config, expectations, fed, fmt, snapshot
 from ..web import charts as C
 from ..web.model import Chart, H2, Row, Stat, Study, Table, Tbl, Verdict, unavailable
 from .common import pct, save
@@ -182,11 +182,11 @@ def rate_expectations(ctx) -> Study:
         phrase = expectations.BUCKET_PHRASES[top]
         p_txt = fmt.pct(b.max(), 0, False)
         headline_bits.insert(0, f"{src} prices {fmt.article(p_txt)} {p_txt} probability of {phrase} on {fmt.date(meeting)}.")
-        stats.insert(0, Stat("Next FOMC decision", f"{p_txt} {top.lower()}", f"{src}, {fmt.date(meeting)}"))
+        stats.insert(0, Stat(snapshot.odds_label(top), p_txt, f"{src}, {fmt.date(meeting)}"))
         odds = C.bars(f"Odds for the {fmt.date(meeting)} decision", list(b.index), {k: v.tolist() for k, v in buckets.items()},
                       fmt="pct0", height=280, labels=True, colors={"Kalshi": "s1", "Polymarket": "s7"})
         save(ctx, pd.DataFrame(buckets).rename_axis("Outcome").reset_index(), "next_meeting_odds.csv")
-        ctx["home"]["metrics"]["fomc"] = Stat("Next FOMC decision", f"{p_txt} {top.lower()}", f"{src}, {fmt.date(meeting)}",
+        ctx["home"]["metrics"]["fomc"] = Stat(snapshot.odds_label(top), p_txt, f"{src}, {fmt.date(meeting)}",
                                              href="research/rate-expectations.html")
         ctx["snap"]["next_meeting"] = str(pd.Timestamp(meeting).date())
         ctx["snap"]["top_outcome"] = top

@@ -7,7 +7,7 @@ import pandas as pd
 
 from .. import fmt
 
-TONES = ("supported", "mixed", "rejected", "monitor", "unavailable")
+TONES = ("supported", "mixed", "faded", "rejected", "monitor", "unavailable")
 
 TOPICS = {
     "liquidity": "Liquidity",
@@ -105,6 +105,7 @@ class Study:
     doc: str = ""
     card: str = ""                      # one-line result for research cards
     hook: str = ""                      # short question used as the card headline
+    plain: str = ""                     # the result in everyday words, for the front page
     downloads: list[tuple[str, str]] = field(default_factory=list)
 
 

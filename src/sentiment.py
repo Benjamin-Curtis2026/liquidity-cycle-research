@@ -158,6 +158,9 @@ def dca_compare(close: pd.Series, sentiment: pd.Series, rf_weekly: pd.Series | N
                 rule: str = "W-FRI", amount: float = 100.0):
     """Weekly contributions of `amount`, invested always, only in fear, or only in extreme fear.
 
+    Every rule sets aside the same money. Cash that is waiting builds up, and all of it is invested at the
+    next qualifying week, so a rule that buys rarely makes larger catch-up purchases.
+
     Sentiment is lagged one day so each decision uses the reading known before that close.
     Uninvested cash earns the 3-month T-bill rate.
     """
@@ -172,12 +175,14 @@ def dca_compare(close: pd.Series, sentiment: pd.Series, rf_weekly: pd.Series | N
     curves, rows = {}, []
     for name, level in rules.items():
         units = cash = invested = 0.0
-        vals, weeks_bought = [], 0
+        vals, weeks_bought, largest, wait, longest = [], 0, 0.0, 0, 0
         for dt, r in wk.iterrows():
             cash = cash * (1 + rf.loc[dt]) + amount
+            wait += 1
             if level is None or r["fng"] < level:
                 units += cash / r["price"]
                 invested += cash
+                largest, longest, wait = max(largest, cash), max(longest, wait), 0
                 cash = 0.0
                 weeks_bought += 1
             vals.append(units * r["price"] + cash)
@@ -191,6 +196,25 @@ def dca_compare(close: pd.Series, sentiment: pd.Series, rf_weekly: pd.Series | N
             "Ending value": curve.iloc[-1], "Gain": curve.iloc[-1] / contributed - 1,
             "Money-weighted return": _irr_weekly(flows),
             "Average cost vs. average price": (invested / units) / wk["price"].mean() - 1 if units else np.nan,
-            "Cash at end": cash,
+            "Largest buy": largest, "Longest wait (weeks)": max(longest, wait), "Cash at end": cash,
         })
     return pd.DataFrame(curves), pd.DataFrame(rows)
+
+
+def dca_start_dates(close: pd.Series, sentiment: pd.Series, rf_weekly: pd.Series | None, level: float = 25,
+                    rule: str = "W-FRI", least: int = 104) -> pd.Series:
+    """Ending value of the wait-for-fear rule relative to buying every week, for every possible starting week."""
+    wk = pd.concat({"price": close.resample(rule).last(), "fng": sentiment.shift(1).resample(rule).last()}, axis=1).dropna()
+    wk = wk[wk.index >= sentiment.dropna().index[0]]
+    rf = rf_weekly.reindex(wk.index, method="ffill").fillna(0).to_numpy() if rf_weekly is not None else np.zeros(len(wk))
+    px, buy = wk["price"].to_numpy(), wk["fng"].to_numpy() < level
+    out = {}
+    for start in range(len(wk) - least + 1):
+        units = cash = steady = 0.0
+        for i in range(start, len(wk)):
+            steady += 1 / px[i]
+            cash = cash * (1 + rf[i]) + 1
+            if buy[i]:
+                units, cash = units + cash / px[i], 0.0
+        out[wk.index[start]] = (units * px[-1] + cash) / (steady * px[-1]) - 1
+    return pd.Series(out, dtype=float)

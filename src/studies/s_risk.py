@@ -127,6 +127,9 @@ def btc_portfolio(ctx) -> Study:
     else:
         verdict = Verdict("Not supported", "rejected", f"A 5% allocation did not raise the Sharpe ratio ({five['Sharpe']:.2f} vs {base['Sharpe']:.2f}).")
     rc = portfolio.risk_contribution(rets, portfolio.mix(0.05))
+    plain = {"Supported": "Adding 5% Bitcoin earned more for the risk taken, in both halves of the test.",
+             "Mixed": "Adding 5% Bitcoin earned more for the risk taken, but only in part of the test."}.get(
+        verdict.tag, "Adding 5% Bitcoin did not earn more for the risk taken.")
     stats = [Stat("Sharpe ratio, 5% Bitcoin", f"{five['Sharpe']:.2f}", f"vs {base['Sharpe']:.2f} for 60/40, quarterly rebalancing",
                   "up" if five["Sharpe"] > base["Sharpe"] else "down"),
              Stat("Annual return", pct(five["CAGR"], 1, False), f"vs {pct(base['CAGR'], 1, False)}", "up" if five["CAGR"] > base["CAGR"] else "down"),
@@ -169,5 +172,5 @@ def btc_portfolio(ctx) -> Study:
     pf = pd.DataFrame({"t": rets.index.strftime("%Y-%m-%d"), **{c: rets[c].round(6) for c in rets.columns}, "rf": rfw.round(7)})
     ctx["portfolio_json"] = {k: pf[k].tolist() for k in pf.columns}
     return Study("btc-portfolio", PF_TITLE, PF_Q, "portfolio", verdict, stats, blocks, doc="09-btc-portfolio.md",
-                 card=f"5% Bitcoin: Sharpe {five['Sharpe']:.2f} vs {base['Sharpe']:.2f}; worst drawdown {pct(five['Max drawdown'], 0)} vs {pct(base['Max drawdown'], 0)}.",
+                 card=f"5% Bitcoin: Sharpe {five['Sharpe']:.2f} vs {base['Sharpe']:.2f}; worst drawdown {pct(five['Max drawdown'], 0)} vs {pct(base['Max drawdown'], 0)}.", plain=plain,
                  downloads=[("Every combination", "btc_portfolio_grid.csv")])
