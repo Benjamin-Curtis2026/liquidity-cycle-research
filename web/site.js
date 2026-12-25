@@ -327,7 +327,7 @@
     var narrow = (el.clientWidth || 600) < 420;
     var multi = spec.series.length > 1;
     var catAxis = { type: 'category', data: spec.categories, axisLine: { lineStyle: { color: P.rule } }, axisTick: { show: false },
-      axisLabel: { color: P.muted, fontFamily: P.font, interval: 0, hideOverlap: !spec.horizontal, width: spec.horizontal ? (narrow ? 104 : 180) : 110, overflow: spec.horizontal && narrow ? 'break' : 'truncate', fontSize: spec.horizontal && narrow ? 11 : 12 } };
+      axisLabel: { color: P.muted, fontFamily: P.font, interval: spec.categories.length > 12 && !spec.horizontal ? 'auto' : 0, hideOverlap: !spec.horizontal, width: spec.horizontal ? (narrow ? 104 : 180) : 110, overflow: spec.horizontal && narrow ? 'break' : 'truncate', fontSize: spec.horizontal && narrow ? 11 : 12 } };
     var valAxis = { type: 'value', min: spec.min === null ? undefined : spec.min, max: spec.max === null ? undefined : spec.max,
       splitNumber: spec.horizontal && narrow ? 3 : 5,
       axisLabel: { color: P.muted, fontFamily: P.font, hideOverlap: true, formatter: function (v) { return fmt(spec.fmt, v, true); } },
@@ -832,6 +832,11 @@
       var t = f.asset.value;
       var go = function (d) {
         var w = d.weekly, sig = d.signal || [];
+        var first = 0;
+        while (sig.length && first < sig.length - 1 && (sig[first] === null || sig[first] === undefined)) first++;
+        var firstYear = parseInt(w.t[first].slice(0, 4), 10);
+        Array.prototype.forEach.call(f.start.options, function (o) { o.hidden = o.disabled = parseInt(o.value, 10) < firstYear; });
+        if (parseInt(f.start.value, 10) < firstYear) f.start.value = String(firstYear);
         var startYear = parseInt(f.start.value, 10);
         var level = f.rule.value === 'custom' ? parseFloat(thr.value) : (f.rule.value === 'every' ? null : parseFloat(f.rule.value));
         var rfw = d.rf || [];

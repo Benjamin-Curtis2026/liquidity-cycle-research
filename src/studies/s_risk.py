@@ -82,7 +82,10 @@ def cross_asset_risk(ctx) -> Study:
         blocks.append(Row(Chart(heat), Chart(pair) if pair else None))
     sb = rc.get("S&P 500 vs Long Treasuries")
     if sb is not None and len(sb):
-        stats.append(Stat("Stock-bond correlation", f"{sb.iloc[-1]:+.2f}", "26 weeks; positive means bonds have not hedged stocks",
+        cushion = ("Below zero over 26 weeks: bonds have tended to cushion stocks" if sb.iloc[-1] < 0
+                   else "Above zero over 26 weeks: bonds have tended to fall with stocks")
+        ctx["sb_text"] = f"The stock-bond correlation is {sb.iloc[-1]:+.2f}. {cushion}."
+        stats.append(Stat("Stock-bond correlation", f"{sb.iloc[-1]:+.2f}", cushion,
                           "down" if sb.iloc[-1] > 0 else "up"))
     verdict = Verdict("Monitor", "monitor", ("; ".join(bits) + ".") if bits else "Conditions data unavailable in this build.")
     if verdict.headline:
@@ -90,7 +93,7 @@ def cross_asset_risk(ctx) -> Study:
     if not ct.empty:
         ctx["home"]["tabs"]["risk"] = {"spec": blocks[0]["items"][0]["spec"],
                                        "cards": [{"title": "Conditions", "text": verdict.headline},
-                                                 {"title": "Correlations", "text": stats[-1].note if stats else ""}]}
+                                                 {"title": "Do bonds still cushion stocks?", "text": ctx.get("sb_text", "")}]}
     return Study("cross-asset-risk", "Cross-asset risk and financial conditions",
                  "How tight are financial conditions, how much risk is each asset carrying, and are correlations across crypto, stocks, bonds, and gold stable enough to diversify across?",
                  "portfolio", verdict, stats, blocks, doc="07-cross-asset-risk.md", card=verdict.headline,

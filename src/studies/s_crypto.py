@@ -194,7 +194,7 @@ def btc_factors(ctx) -> Study:
     rows = []
     for _, r in reg.iterrows():
         rows.append([r["Period"], (str(int(r["Weeks"])), r["Weeks"]), (f"{r['R²']:.0%}", r["R²"])]
-                    + [(f"{r[n]:+.2f} (t {r[n + ' t']:+.1f})", r[n]) for n in names])
+                    + [(f"{fmt.num(r[n], 2, True)} (t {fmt.num(r[n + ' t'], 1, True)})", r[n]) for n in names])
     blocks = [Chart(corr_chart), Row(Chart(beta_chart), Chart(r2_chart)),
               Tbl(Table(["Period", "Weeks", "R²"] + names, rows, title="Standardized regression of Bitcoin's weekly return",
                         note="Factors: Nasdaq-100 (QQQ) and gold (GLD) log returns, the broad trade-weighted dollar's log change, and the weekly change in the 10-year TIPS yield. Ordinary least-squares standard errors.",

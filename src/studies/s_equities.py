@@ -54,7 +54,7 @@ def ai_infrastructure(ctx) -> Study:
     above = summary[(summary["vs 50W SMA"] > 0) & (summary["vs 200W SMA"] > 0)]["Theme"].tolist()
     verdict = Verdict("Monitor", "monitor",
                       f"{lead['Theme']} leads over 26 weeks ({pct(lead['26W'])}); {lag['Theme']} lags ({pct(lag['26W'])}). "
-                      f"{len(above)} of {len(summary)} baskets sit above both their 50 and 200-week averages.")
+                      f"{len(above)} of {len(summary)} baskets {'is' if len(above) == 1 else 'are'} above both the 50 and 200-week averages.")
     hb = summary.loc[summary[bcol].idxmax()] if summary[bcol].notna().any() else None
     stats = [Stat("Leader, 26 weeks", lead["Theme"], pct(lead["26W"]), "up"),
              Stat("Laggard, 26 weeks", lag["Theme"], pct(lag["26W"]), "down" if lag["26W"] < 0 else "")]
@@ -81,6 +81,11 @@ def ai_infrastructure(ctx) -> Study:
 # 10. Hyperscaler capex
 # ---------------------------------------------------------------------------
 CX_TITLE = "Hyperscaler capital spending and the AI trade"
+def _q(period) -> str:
+    """2026Q3 -> 'Q3 2026'."""
+    return f"Q{period.quarter} {period.year}"
+
+
 CX_Q = "How fast are five hyperscalers (Microsoft, Alphabet, Amazon, Meta, and Oracle) growing capital spending, how much of their cash flow does it absorb, and does it line up with the AI baskets?"
 CO_COLORS = {"Microsoft": "s1", "Alphabet": "s3", "Amazon": "s2", "Meta": "s7", "Oracle": "s4"}
 
@@ -104,7 +109,7 @@ def ai_capex(ctx) -> Study:
     # fiscal-quarter filer (Oracle) does not show as a lone partial bar.
     end = full.index.max() if not full.empty else cap.index.max()
     recent = cap[(cap.index <= end) & (cap.index >= end - 19)]
-    stacked = C.bars("Quarterly capital spending by company ($bn)", [str(q) for q in recent.index],
+    stacked = C.bars("Quarterly capital spending by company ($bn)", [_q(q) for q in recent.index],
                      {c: recent[c].round(2).tolist() for c in recent.columns}, fmt="num1", stacked=True, height=340,
                      colors=CO_COLORS, subtitle="Cash paid for property and equipment, calendar quarters, from 10-Q and 10-K filings", x_label="Quarter", y_label="Billions of dollars")
     ttm_chart = C.timeseries("Trailing four-quarter capital spending, all five companies", fmt="num",
@@ -118,27 +123,27 @@ def ai_capex(ctx) -> Study:
     verdict_txt = "Capital spending data loaded."
     if latest is not None and pd.notna(latest):
         yoy = total_ttm.loc[latest] / total_ttm.shift(4).loc[latest] - 1 if latest - 4 in total_ttm.index else np.nan
-        stats.append(Stat("Trailing 12-month capex", f"${total_ttm.loc[latest]:,.0f}bn", f"Five companies through {latest}"))
+        stats.append(Stat("Trailing 12-month capex", f"${total_ttm.loc[latest]:,.0f}bn", f"Five companies through {_q(latest)}"))
         if not np.isnan(yoy):
             stats.append(Stat("Year-over-year growth", pct(yoy, 0), "Trailing 12 months", "up" if yoy > 0 else "down", arrow=True))
-        last_share = share.loc[latest].dropna() if latest in share.index else pd.Series(dtype=float)
+        last_share = share.ffill().iloc[-1].dropna()             # each company's latest quarter, as in the table below
         if len(last_share):
-            stats.append(Stat("Highest capex / cash flow", last_share.idxmax(), f"{pct(last_share.max(), 0, False)} of operating cash flow"))
-        verdict_txt = (f"The five companies spent ${total_ttm.loc[latest]:,.0f}bn on property and equipment over the four quarters to {latest}"
+            stats.append(Stat("Highest capex / cash flow", last_share.idxmax(), f"{pct(last_share.max(), 0, False)} of operating cash flow, four quarters to {_q(share[last_share.idxmax()].last_valid_index())}"))
+        verdict_txt = (f"The five companies spent ${total_ttm.loc[latest]:,.0f}bn on property and equipment over the four quarters to {_q(latest)}"
                        + (f", {pct(yoy, 0)} from a year earlier." if not np.isnan(yoy) else "."))
         ctx["home"]["capex_text"] = verdict_txt
         tab = ctx["home"]["tabs"].get("themes")
         if tab and len(tab["cards"]) > 1:
             tab["cards"][1] = {"title": "Capital spending", "text": verdict_txt}
         ctx["home"]["metrics"]["capex"] = Stat("Hyperscaler capex, 12 months", f"${total_ttm.loc[latest]:,.0f}bn",
-                                              f"{pct(yoy, 0)} y/y" if not np.isnan(yoy) else str(latest),
+                                              f"{pct(yoy, 0)} y/y" if not np.isnan(yoy) else _q(latest),
                                               "up" if not np.isnan(yoy) and yoy > 0 else "", href="research/ai-capex.html")
         for c in cap.columns:
             q = cap[c].dropna()
             if len(q) < 8:
                 continue
             t12 = q.rolling(4).sum()
-            rows.append([c, (str(q.index[-1]), None), (f"${q.iloc[-1]:,.1f}bn", q.iloc[-1]), (f"${t12.iloc[-1]:,.0f}bn", t12.iloc[-1]),
+            rows.append([c, (_q(q.index[-1]), None), (f"${q.iloc[-1]:,.1f}bn", q.iloc[-1]), (f"${t12.iloc[-1]:,.0f}bn", t12.iloc[-1]),
                          Table.pct(t12.iloc[-1] / t12.iloc[-5] - 1 if len(t12) > 4 else np.nan, 0),
                          Table.pct(share[c].dropna().iloc[-1] if share[c].notna().any() else np.nan, 0, False)])
     blocks = [Chart(stacked), Row(Chart(ttm_chart), Chart(share_chart)),

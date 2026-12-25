@@ -588,3 +588,30 @@ def test_glossary_page_lists_every_term_once():
     assert "data-term" not in page
     for t in ("Percentile", "Hit rate", "Money-weighted return", "Statistically significant"):
         assert f"<dt>{t}</dt>" not in page
+
+
+# ---------------------------------------------------------------------------
+# Errors found in the December 2026 page-by-page check
+# ---------------------------------------------------------------------------
+def _ladder(levels: dict) -> list[dict]:
+    """Contracts priced so that P(upper bound >= level) matches the given values."""
+    return [{"floor_strike": k - 0.25, "strike_type": "greater", "yes_bid_dollars": f"{max(p - 0.005, 0.001):.4f}",
+             "yes_ask_dollars": f"{min(p + 0.005, 0.999):.4f}", "volume_fp": "10"} for k, p in levels.items()]
+
+
+def test_untradeable_fed_ladders_are_left_out():
+    from src import expectations as ex
+    good = {0.25: 0.98, 4.0: 0.97, 4.25: 0.95, 4.5: 0.85, 4.75: 0.55, 5.0: 0.20, 5.25: 0.05}
+    d = ex.ladder_distribution(_ladder(good))
+    assert d is not None and abs(d.sum() - 1) < 1e-9
+    assert ex.ladder_distribution(_ladder({**good, 0.25: 0.90, 4.0: 0.82, 4.25: 0.70, 4.5: 0.60})) is None      # 10% odds of a near-zero rate
+    assert ex.ladder_distribution(_ladder({3.5: 0.96, 4.25: 0.93, 4.5: 0.70, 5.75: 0.07, 6.0: 0.07})) is None    # no prices from 4.75 to 5.50
+    one_missing = {k: v for k, v in good.items() if k != 4.5}
+    d = ex.ladder_distribution(_ladder(one_missing))
+    assert abs(d[4.25] - d[4.5]) < 1e-6                         # the missing rung shares its neighbors' probability
+
+
+def test_numbers_never_show_a_negative_zero():
+    from src import fmt
+    assert fmt.num(-0.004) == "0.00" and fmt.num(-0.004, 2, True) == "0.00" and fmt.num(-0.006, 2, True) == "-0.01"
+    assert fmt.pct(-0.00001) == "0.0%"

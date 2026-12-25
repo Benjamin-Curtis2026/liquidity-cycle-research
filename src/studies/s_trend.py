@@ -17,6 +17,10 @@ MA_COLORS = {"SMA50": "s1", "SMA100": "s7", "SMA200": "s2"}
 # ---------------------------------------------------------------------------
 # 2. Weekly moving-average retracements
 # ---------------------------------------------------------------------------
+def _and(items: list) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])}{',' if len(items) > 2 else ''} and {items[-1]}"
+
+
 def structure_chart(name: str, w_full: pd.DataFrame, ev_by_ma: dict, supports: pd.DataFrame, years: int = 8) -> dict:
     start = w_full.index[-1] - pd.DateOffset(years=years)
     w = w_full[w_full.index >= start]
@@ -123,8 +127,12 @@ def ma_retracements(ctx) -> Study:
     stats = [Stat("Pairs beating baseline", f"{beat} of {len(valid)}", "Average 26-week return after a retest")]
     if best is not None:
         stats.append(Stat("Strongest pair", f"{short(best['Asset'])}, {best['Average'][:-1]}-week average", f"{pct(best['Avg 26W'])} vs {pct(best['Baseline 26W'])}; p = {fmt.pval(best['p (26W)'])}"))
-    testing_text = [x.replace("W SMA", "-week average") for x in testing_now]
-    stats.append(Stat("Testing an average now", str(len(testing_now)), "; ".join(testing_text[:3]) or "None this week"))
+    by_asset = {}
+    for x in testing_now:                       # "S&P 500 at the 50W SMA (721.67)" -> S&P 500: [50]
+        who, level = x.split(" at the ")
+        by_asset.setdefault(who, []).append(level.split("W")[0])
+    testing_text = [f"{who} at the {_and(ns)}-week average{'s' if len(ns) > 1 else ''}" for who, ns in by_asset.items()]
+    stats.append(Stat("Testing an average now", str(len(testing_now)), "; ".join(testing_text) or "None this week"))
 
     btc_name = asset_name("BTC-USD")
     home_opts = {k: v for k, v in struct_opts.items() if k in [asset_name(t) for t in ("BTC-USD", "ETH-USD", "SPY", "QQQ")]}
@@ -178,8 +186,8 @@ def fear_and_greed(ctx) -> Study:
         if s is None or s.dropna().empty:
             continue
         s = s.dropna()
-        reg = sentiment.classify(s.iloc[-1:]).iloc[0]
-        tone = "down" if "Fear" in reg else "up" if "Greed" in reg else ""
+        reg = sentiment.classify(s.iloc[-1:]).iloc[0].capitalize()
+        tone = "down" if "fear" in reg.lower() else "up" if "greed" in reg.lower() else ""
         ctx["home"]["metrics"][key] = Stat(label, f"{s.iloc[-1]:.0f}", reg, tone, href=href)
         ctx["snap"][key] = float(s.iloc[-1])
         prev = s[s.index <= s.index[-1] - pd.Timedelta(days=7)]

@@ -109,7 +109,7 @@ def sector_momentum(ctx) -> Study:
              Chart(seven),
              Tbl(Table(["Signal", "Right, 1927–2005", "Edge", "Ranking score", "Right, since 2006", "Edge", "Ranking score"], sig_rows, title="All seven signals",
                        note="The ranking score decided the pick, because it judges the order of all ten sectors, not just the six called: 0 is no skill, 1 is perfect. "
-                            f"The winner's edge from 1927 to 2005 has a p-value of {fmt.pval(b['p'])}; after seven tries, the bar for standing out is about 0.007.", sortable=False))),
+                            f"The winner's edge from 1927 to 2005 has a p-value {'below 0.001' if b['p'] < 0.001 else 'of ' + fmt.pval(b['p'])}; after seven tries, the bar for standing out is about 0.007.", sortable=False))),
         More("Does the answer change with different settings?", Chart(C.variants(heat, "Period"))),
         More("Results by period",
              Tbl(Table(["Period", "Calls", "Right", "Random picks", "Average edge per call", "p-value", "Result"], rows, title="12-month momentum by period",

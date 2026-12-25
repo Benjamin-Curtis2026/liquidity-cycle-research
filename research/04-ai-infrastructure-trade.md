@@ -26,4 +26,4 @@ Sector ETFs (SMH, IGV, URA) are shown alongside as a cross-check, since their ho
 
 - **Hindsight in membership.** The baskets list companies that are associated with these themes in 2026. Many were small or unrelated to AI five years ago, and companies that failed are absent. Historical basket returns therefore overstate what an investor could have captured in real time; the trend and relative-strength readings for recent periods are more informative than long-run returns.
 - **Equal weighting** gives small, volatile names (AAOI, OKLO, SMR) the same weight as the largest companies.
-- **No fundamentals.** Valuation, earnings revisions, and capital-spending guidance drive these stocks and are not modeled here. Adding hyperscaler capex and forward EV/sales is a planned extension.
+- **No fundamentals.** Valuation, earnings revisions, and capital-spending guidance drive these stocks and are not modeled here. Hyperscaler capital spending has its own study; valuation is not covered yet.

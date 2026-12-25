@@ -303,9 +303,10 @@ def filter_chips(studies: list[Study], target: str) -> str:
 
 def research_index(studies: list[Study]) -> str:
     counts = {t: sum(1 for s in studies if s.verdict.tone == t) for t in ("supported", "mixed", "faded", "rejected", "monitor")}
-    summary = (f"{len(studies)} studies. Hypothesis tests are tagged by result "
-               f"({counts['supported']} supported, {counts['mixed']} mixed, " + (f"{counts['faded']} faded, " if counts["faded"] else "") + f"{counts['rejected']} not supported); "
-               f"{counts['monitor']} monitors track current conditions. Tags update with every weekly build.")
+    named = [("supported", "supported"), ("mixed", "mixed"), ("faded", "faded"), ("rejected", "not supported")]
+    tested = sum(counts[k] for k, _ in named)
+    summary = (f"{len(studies)} studies. {tested} test an idea: " + ", ".join(f"{counts[k]} {w}" for k, w in named if counts[k])
+               + f". The other {len(studies) - tested} track what's happening now. Results update every week.")
     body = (f'<header class="study-head"><h1>Research</h1><p class="question">{esc(summary)}</p></header>'
             f'<div class="section">{filter_chips(studies, "#all-cards")}'
             f'<div class="cards" id="all-cards">{"".join(research_card(s, "../") for s in studies)}</div></div>')
@@ -446,7 +447,7 @@ def tools_page(fed_specs: list[dict], heat_spec: dict | None, years: list[int], 
 </form>
 <div class="tool-out dca-out"></div>
 <div class="tool-chart dca-chart" role="img" aria-label="Portfolio value over time"></div>
-<p class="tool-note">Crypto uses the Crypto Fear &amp; Greed Index; stocks use this site's equity fear-and-greed composite. Each decision uses the reading from the day before. See <a href="research/fear-and-greed.html">Buying fear</a>.</p>
+<p class="tool-note">Crypto uses the Crypto Fear &amp; Greed Index; stocks use this site's equity fear-and-greed composite. Each decision uses the reading from the day before. Results run through the last full week, so they can differ a little from the study. See <a href="research/fear-and-greed.html">Buying fear</a>.</p>
 </div>
 </section>
 
@@ -528,7 +529,7 @@ def housing_page(h: dict, research_dir: Path) -> str:
 {range_bar(rate["lo"], rate["hi"], rate["now"], (rate["lo"] - pad, rate["hi"] + pad), f"Likely range {rate['lo']:.2f}% to {rate['hi']:.2f}%")}
 <p class="cell-sub">Likely between <b>{rate["lo"]:.2f}%</b> and <b>{rate["hi"]:.2f}%</b>. No up-or-down call: nothing I tested reliably beat assuming rates stay put.</p></article>
 </div>
-<div class="note-box"><strong>How it works.</strong> Home prices tend to keep doing what they have been doing, so the forecast is that the past year&rsquo;s pace continues. The dot is that forecast. The bar is the likely range: 80% of past misses were smaller than that.</div>
+<div class="note-box"><strong>How it works.</strong> Home prices tend to keep doing what they have been doing, so the forecast is that the past year's pace continues. The dot is that forecast. The bar is the likely range: 80% of past misses were smaller than that.</div>
 <div class="blocks">{r.block(h["charts"])}</div>
 {detail_section("".join(r.block(b) for b in h["details"]), h.get("doc"), research_dir)}
 {downloads_html(h["downloads"])}

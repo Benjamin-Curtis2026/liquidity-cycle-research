@@ -4,7 +4,7 @@ The forecast is that yearly home-price growth stays where it is. If prices in a 
 
 Prices come from the Federal Housing Finance Agency's all-transactions index for each metro area, which tracks repeat sales and refinancings of the same homes. The figure for a quarter is published about two months after it ends. A forecast made in January therefore uses prices through September and looks ahead to January through March.
 
-A forecast of 1% or more is labeled Rising, −1% or less is Falling, and anything between is Flat.
+A forecast of 1% or more is labeled Rising, -1% or less is Falling, and anything between is Flat.
 
 ## How the likely ranges are set
 

@@ -69,7 +69,7 @@ liquidity-cycle-research/
 │   └── ...                 Analysis modules (liquidity, technicals, portfolio, capex, ...)
 ├── web/                    Stylesheet, chart and tool scripts, vendored chart libraries
 ├── history/                Weekly readings and the forecast ledger, saved by the scheduled build
-├── reference/              FOMC decision dates
+├── reference/              FOMC decision dates and early Bitcoin prices
 ├── tests/                  Unit tests and an end-to-end build on synthetic data
 └── run_all.py              Builds the site
 ```

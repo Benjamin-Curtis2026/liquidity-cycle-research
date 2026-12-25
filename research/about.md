@@ -2,7 +2,7 @@ I'm Benjamin Curtis, a biochemistry major at The University of Texas at Austin, 
 
 ### Approach
 
-My training in the lab sciences shapes how I approach markets. Each study states its question and its test before the results are known, measures every result against a baseline the way an experiment is measured against a control, and reports its limitations alongside its findings. Every verdict on the site is computed from the data by a stated rule each week, so a result can change from Supported to Mixed as new data arrives, and the rule for each is listed in the study's methodology.
+My training in the lab sciences shapes how I approach markets. Each study states its question and the rule that decides the answer, measures every result against a baseline the way an experiment is measured against a control, and reports its limitations alongside its findings. Every verdict on the site is computed from the data by a stated rule each week, so a result can change from Supported to Mixed as new data arrives, and the rule for each is listed in the study's methodology.
 
 The work draws on statistical inference (permutation tests, multiple-comparison corrections, non-overlapping samples, and regression), event studies and backtests with transaction costs and a cash yield, portfolio simulation with rebalancing, probability distributions extracted from prediction-market prices, policy-rule and recession models, and data from the Fed's balance sheet, the Treasury and credit markets, and company filings with the SEC.
 

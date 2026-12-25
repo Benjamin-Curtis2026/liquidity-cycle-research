@@ -58,6 +58,6 @@ def bn(v) -> str:
 def signed_bn(v) -> str:
     if fmt._missing(v):
         return fmt.DASH
-    sign = "+" if v >= 0 else "−"
+    sign = "+" if v >= 0 else "-"
     a = abs(v)
     return f"{sign}${a / 1000:,.2f}tn" if a >= 1000 else f"{sign}${a:,.0f}bn"

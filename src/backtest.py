@@ -27,8 +27,8 @@ def build_signals(close_w: pd.Series, expanding: pd.Series, trend_ma: int = conf
     ones = pd.Series(1.0, index=close_w.index)
     return {
         "Buy and hold": ones,
-        f"Trend (close above {trend_ma}-week average)": trend,
-        f"Liquidity ({config.LIQUIDITY_WINDOW}W impulse positive)": liq,
+        f"Trend (above {trend_ma}-week average)": trend,
+        "Liquidity (expanding)": liq,
         "Liquidity and trend": both,
     }
 
@@ -67,11 +67,7 @@ def subperiod_sharpe(rets: pd.DataFrame) -> pd.DataFrame:
     rf = rets["rf"]
     strat = rets.drop(columns="rf")
     mid = len(strat) // 2
-    halves = {
-        "Full sample": slice(None),
-        f"{strat.index[0]:%Y}–{strat.index[mid - 1]:%Y}": slice(0, mid),
-        f"{strat.index[mid]:%Y}–{strat.index[-1]:%Y}": slice(mid, None),
-    }
+    halves = {"Full sample": slice(None), "First half": slice(0, mid), "Second half": slice(mid, None)}
     rows = []
     for name in strat:
         row = {"Strategy": name}
@@ -79,4 +75,6 @@ def subperiod_sharpe(rets: pd.DataFrame) -> pd.DataFrame:
             s = perf_stats(strat[name].iloc[sl], rf.iloc[sl])
             row[label] = s.get("Sharpe", float("nan"))
         rows.append(row)
-    return pd.DataFrame(rows)
+    out = pd.DataFrame(rows)
+    out.attrs["split"] = strat.index[mid]
+    return out

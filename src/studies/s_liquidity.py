@@ -72,7 +72,7 @@ def net_liquidity(ctx) -> Study:
             row = [f"+{lead} weeks"]
             for k, t in tables.items():
                 r = t[t["lead_weeks"] == lead].iloc[0]
-                row.append((f"{r['corr']:+.2f} (p {fmt.pval(r['p_value'])})", r["corr"]))
+                row.append((f"{fmt.num(r['corr'], 2, True)} (p {fmt.pval(r['p_value'])})", r["corr"]))
             rows.append(row)
         lag_table = Table(["Asset return measured"] + list(tables), rows, title="Lead-lag correlations",
                           note=f"{n_tests} tests; the Bonferroni threshold is p < {bonf:.4f}.", sortable=False)
@@ -133,9 +133,9 @@ def regime_model(ctx) -> Study:
         return unavailable("regime-model", "Liquidity regime and trend: a rules-based test",
                            "Does holding risk assets only when liquidity or the trend is supportive improve risk-adjusted returns?",
                            "liquidity", "03-liquidity-regime-and-trend.md", "T-bill data was unavailable for this build.")
-    curves_opts, stat_rows, sub_rows, cond_rows, sig_rows, results = {}, [], [], [], [], []
-    colors = {"Buy and hold": "muted", f"Trend (close above {config.TREND_MA}-week average)": "s1",
-              f"Liquidity ({config.LIQUIDITY_WINDOW}W impulse positive)": "s3", "Liquidity and trend": "s2"}
+    curves_opts, stat_rows, sub_rows, cond_rows, sig_rows, results, splits = {}, [], [], [], [], [], []
+    colors = {"Buy and hold": "muted", f"Trend (above {config.TREND_MA}-week average)": "s1",
+              "Liquidity (expanding)": "s3", "Liquidity and trend": "s2"}
     all_stats = []
     for t in config.REGIME_TEST_ASSETS:
         if t not in prices:
@@ -157,6 +157,7 @@ def regime_model(ctx) -> Study:
                               (str(int(r["Switches"])), int(r["Switches"]))])
         sub = backtest.subperiod_sharpe(rets)
         halves = list(sub.columns[1:])
+        splits.append(f"{short(name)} at {sub.attrs['split']:%B %Y}")
         for _, r in sub.iterrows():
             sub_rows.append([name, (r["Strategy"], None)] + [Table.num(r[c]) for c in halves])
         ret = (cw / cw.shift(1) - 1).rename("ret")
@@ -199,9 +200,9 @@ def regime_model(ctx) -> Study:
                   stat_rows, title="Performance by rule", note=f"Weekly, {config.COST_BPS} bp per switch; cash earns the 3-month T-bill rate.",
                   text_cols=(0, 1))),
         Row(Tbl(Table(["Asset", "Strategy"] + halves, sub_rows, title="Sharpe ratio by half of the sample",
-                      note="A rule whose edge shows up in only one half is more likely to reflect one episode.", text_cols=(0, 1))),
+                      note=f"Each asset's own history, cut in two: {', '.join(splits)}. An edge in only one half is more likely to reflect one episode.", text_cols=(0, 1))),
             Tbl(Table(["Asset", "Expanding weeks", "Expanding, annualized", "Contracting weeks", "Contracting, annualized", "Welch t", "p"],
-                      cond_rows, title="Returns in the week after each liquidity reading", note="Mean weekly return × 52."))),
+                      cond_rows, title="Returns in the week after each liquidity reading", note="Average weekly return, times 52."))),
         Tbl(Table(["Asset"] + strat_cols, sig_rows, title="Signals as of the latest week", sortable=False, text_cols=tuple(range(len(strat_cols) + 1)))),
     ]
     return Study("regime-model", "Liquidity regime and trend: a rules-based test",
@@ -276,7 +277,7 @@ def global_liquidity(ctx) -> Study:
         row = [k]
         for m in lead_months:
             r = t[t["lead_months"] == m].iloc[0]
-            row.append((f"{r['corr']:+.2f} (p {fmt.pval(r['p_value'])})", r["corr"]))
+            row.append((f"{fmt.num(r['corr'], 2, True)} (p {fmt.pval(r['p_value'])})", r["corr"]))
         rows.append(row)
     n_months = int(min(t["n"].min() for t in tables.values()))
     blocks = [Chart(totals),

@@ -31,9 +31,9 @@ Non-overlapping blocks matter. Overlapping rolling returns share most of their d
 ## Limitations
 
 - **Correlation is not causation.** Liquidity and risk assets respond jointly to growth, inflation, and policy news. A positive correlation is consistent with a liquidity channel but does not establish one.
-- **Multiple comparisons.** Seven leads across four assets is 28 tests; roughly one or two would clear p < 0.05 by chance alone. The key findings apply a Bonferroni threshold for that reason.
+- **Multiple comparisons.** Seven leads across four assets is 28 tests; roughly one or two would clear p < 0.05 by chance alone. The verdict applies a Bonferroni threshold for that reason.
 - **Regime dependence.** The sample is dominated by two episodes, 2020–21 QE and 2022–24 QT, and the ON RRP balance has since been largely drained, so the composition of the measure has changed.
-- **Global liquidity is excluded.** ECB, BoJ, and PBoC balance sheets, and the dollar, plausibly matter for Bitcoin. Adding them is a natural extension.
+- **Global liquidity is excluded.** This study covers only the Fed. The European Central Bank and the Bank of Japan have their own study, "Global central-bank liquidity and Bitcoin."
 
 
 ## How the verdict is set

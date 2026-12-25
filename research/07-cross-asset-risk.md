@@ -14,7 +14,7 @@ Correlations matter for portfolio construction. For two decades before 2022, Tre
 
 - **Correlations are unstable.** Rolling estimates on 26 weeks of data are noisy, and correlations tend to rise toward one in market stress, when diversification is most needed.
 - **Volatility is backward-looking.** Realized volatility describes the recent past; the VIX is the only forward-looking measure here.
-- **Percentiles depend on the window.** A five-year window includes both the 2020 shock and the 2022 tightening, which shapes what counts as "high."
+- **Percentiles depend on the window.** A five-year window now includes the 2022 tightening but not the 2020 shock, which shapes what counts as "high."
 
 ## References
 

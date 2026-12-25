@@ -123,14 +123,21 @@ def ladder_distribution(markets: list[dict]) -> pd.Series | None:
             continue
         lvl = round(_threshold_level(s, m.get("strike_type")), 4)
         surv[lvl] = max(surv.get(lvl, 0.0), min(max(p, 0.0), 1.0))
-    # Require a ladder that spans both tails; otherwise the distribution is not identified.
-    if len(surv) < 4 or max(surv.values()) < 0.85 or min(surv.values()) > 0.15:
+    # The ladder has to span both tails. The bottom rung is held to a higher bar: a thin book there reads as a real
+    # chance of near-zero rates and drags the average down.
+    if len(surv) < 4 or max(surv.values()) < 0.95 or min(surv.values()) > 0.15:
         return None
+    for lo, hi in zip(sorted(surv), sorted(surv)[1:]):          # one missing rung: use the midpoint of its neighbors
+        if abs(hi - lo - 2 * GRID) < 1e-6:
+            surv[round(lo + GRID, 4)] = (surv[lo] + surv[hi]) / 2
     levels = sorted(surv)
     s_vals, prev = [], 1.0
     for lvl in levels:                       # survival function must be non-increasing
         prev = min(prev, surv[lvl])
         s_vals.append(prev)
+    for i in range(len(levels) - 1):         # a wider hole that hides real probability: nobody is pricing those levels
+        if levels[i + 1] - levels[i] > GRID + 1e-6 and s_vals[i] - s_vals[i + 1] > 0.05:
+            return None
     probs = {round(levels[0] - GRID, 4): 1.0 - s_vals[0]}
     for i, lvl in enumerate(levels):
         nxt = s_vals[i + 1] if i + 1 < len(levels) else 0.0

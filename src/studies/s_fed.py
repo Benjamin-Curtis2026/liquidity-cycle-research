@@ -12,6 +12,15 @@ from ..web.model import Chart, H2, Row, Stat, Study, Table, Tbl, Verdict, unavai
 from .common import pct, save
 
 
+FOMC_NAMES = {"BTC-USD": "Bitcoin", "QQQ": "Nasdaq-100", "SPY": "S&P 500", "TLT": "Long Treasuries"}
+
+
+def _as_of(indicator: str, when) -> str:
+    """Quarterly series show their quarter, everything else its month."""
+    ts = pd.Timestamp(when)
+    return f"Q{ts.quarter} {ts:%Y}" if indicator.startswith(("Real GDP", "Output gap")) else f"{ts:%b %Y}"
+
+
 def _pp(x, d=2):
     return fmt.DASH if fmt._missing(x) else f"{x:.{d}f}%"
 
@@ -52,7 +61,7 @@ def fed_policy(ctx) -> Study:
     else:
         read = "pricing little change"
     verdict = Verdict("Monitor", "monitor",
-                      f"Target range upper bound {_pp(upper)}. {dec_txt} The 2-year yield sits {spread:+.2f} pp from fed funds, consistent with markets {read} over two years."
+                      f"Target range upper bound {_pp(upper)}. {dec_txt} The 2-year yield sits {abs(spread):.2f} pp {'above' if spread >= 0 else 'below'} fed funds, consistent with markets {read} over two years."
                       + (f" Next decision: {fmt.date(next_fomc)}." if next_fomc is not None else ""))
     stats = [Stat("Fed funds, upper bound", _pp(upper), dec_txt.replace("The ", "").rstrip(".") or ""),
              Stat("2-year minus fed funds", f"{spread:+.2f} pp", f"Markets {read}", "warn" if abs(spread) > 0.25 else ""),
@@ -91,16 +100,16 @@ def fed_policy(ctx) -> Study:
         if ev.empty:
             continue
         raw.append(ev.assign(asset=t))
-        b1 = fed.baseline_returns(close, 1).mean()
+        b1, b6 = fed.baseline_returns(close, 1).mean(), fed.baseline_returns(close, 6).mean()
         vals = []
         for g in groups:
             sub = ev if g == "All decisions" else ev[ev["decision"] == g]
             vals.append(sub["day0"].mean() if len(sub) else None)
             if len(sub):
-                ev_rows.append([t, (g, groups.index(g)), (str(len(sub)), len(sub)), Table.pct(sub["day0"].mean(), 2, color=True),
+                ev_rows.append([FOMC_NAMES.get(t, t), (g, groups.index(g)), (str(len(sub)), len(sub)), Table.pct(sub["day0"].mean(), 2, color=True),
                                 Table.pct((sub["day0"] > 0).mean(), 0, False), Table.pct(sub["day0_to_5"].mean(), 2, color=True),
-                                Table.pct(b1, 2)])
-        bar_series[t] = vals
+                                Table.pct(b1, 2), Table.pct(b6, 2)])
+        bar_series[FOMC_NAMES.get(t, t)] = vals
     if raw:
         save(ctx, pd.concat(raw), "fomc_events.csv")
     blocks = [Chart(rates), Row(Chart(curve), Tbl(Table(["Indicator", "Latest", "As of", "4W", "13W", "52W"], trows,
@@ -108,16 +117,16 @@ def fed_policy(ctx) -> Study:
     if bar_series:
         blocks += [H2("How markets move on decision days"),
                    Chart(C.bars("Average return on FOMC decision days", groups, bar_series, fmt="pct", height=300,
-                                colors={"BTC-USD": "s2", "QQQ": "s3", "SPY": "s1", "TLT": "s8"},
+                                colors={"Bitcoin": "s2", "Nasdaq-100": "s3", "S&P 500": "s1", "Long Treasuries": "s8"},
                                 subtitle="Prior close to decision-day close; statements are released at 2:00 p.m. ET", x_label="Type of decision", y_label="Average one-day return")),
-                   Tbl(Table(["Asset", "Decision", "n", "Avg day 0", "Day 0 up", "Avg day 0 to +5", "Baseline, any day"],
-                             ev_rows, title="Decision-day returns", note="Hikes and cuts cluster in a few cycles, so their averages rest on few observations.",
+                   Tbl(Table(["Asset", "Decision", "Count", "Decision day", "Days up", "Through 5 days later", "Any day", "Any 6 days"],
+                             ev_rows, title="Decision-day returns", note="Average returns; the last two columns are the baseline for comparison. Hikes and cuts cluster in a few cycles, so their averages rest on few observations.",
                              text_cols=(0, 1)))]
     ctx["snap"]["fed_upper"] = upper
     return Study("fed-policy", "Fed policy monitor and FOMC event study",
                  "Where does Fed policy stand, what is the market pricing next, and how do Bitcoin, stocks, and long Treasuries move on decision days?",
                  "fed", verdict, stats, blocks, doc="05-fed-policy-monitor.md",
-                 card=f"Upper bound {_pp(upper)}; 2-year yield {spread:+.2f} pp from fed funds.",
+                 card=f"Upper bound {_pp(upper)}; 2-year yield {abs(spread):.2f} pp {'above' if spread >= 0 else 'below'} fed funds.",
                  downloads=[("Policy monitor", "policy_monitor.csv"), ("Decision-day returns", "fomc_events.csv")])
 
 
@@ -212,12 +221,12 @@ def rate_expectations(ctx) -> Study:
                  Table.num(latest["actual"] - latest[n], 2, True)] for n, (r, a, b) in config.TAYLOR_RULES.items()]
         save(ctx, tr.reset_index(), "taylor_rules.csv")
         gap = latest["actual"] - latest[base]
-        stats.append(Stat("Taylor (1993) gap", f"{gap:+.2f} pp", f"Policy {'above' if gap > 0 else 'below'} the rule's {latest[base]:.2f}%",
+        stats.append(Stat("Taylor (1993) gap", f"{gap:+.2f} pp", f"{latest.name:%B %Y}: policy {'above' if gap > 0 else 'below'} the rule's {latest[base]:.2f}%",
                           "warn" if abs(gap) > 1 else ""))
-        headline_bits.append(f"Policy sits {abs(gap):.2f} pp {'above' if gap > 0 else 'below'} the original Taylor rule.")
+        headline_bits.append(f"In {latest.name:%B}, policy was {abs(gap):.2f} pp {'above' if gap > 0 else 'below'} the original Taylor rule.")
         blocks += [H2("Policy rules"), Row(Chart(taylor), Tbl(Table(
             ["Rule", "r*", "Inflation weight", "Gap weight", "Prescribed", "Actual", "Actual minus rule"], rows,
-            title=f"Inputs as of {fmt.date(latest.name)}", note=f"Core PCE inflation {latest['inflation']:.2f}%, output gap {latest['output_gap']:+.2f}%.",
+            title=f"Inputs for {latest.name:%B %Y}", note=f"Core PCE inflation {latest['inflation']:.2f}%, output gap {latest['output_gap']:+.2f}%.",
             sortable=False)))]
 
     rp = expectations.recession_probability(fred)
@@ -256,7 +265,7 @@ def rate_expectations(ctx) -> Study:
         save(ctx, mt.drop(columns=["note"]), "macro_dashboard.csv")
         f = lambda v, u: (fmt.num(v, 0) if u == "k" else fmt.num(v, 2), None if fmt._missing(v) else float(v))  # noqa: E731
         blocks.append(Tbl(Table(["Indicator", "Latest", "As of", "3 months ago", "12 months ago"],
-                                [[r["Indicator"], f(r["Latest"], r["unit"]), (f"{pd.Timestamp(r['As of']):%b %Y}", None),
+                                [[r["Indicator"], f(r["Latest"], r["unit"]), (_as_of(r["Indicator"], r["As of"]), None),
                                   f(r["3 months ago"], r["unit"]), f(r["12 months ago"], r["unit"])] for _, r in mt.iterrows()],
                                 title="Macro dashboard", sortable=False)))
         ctx["macro_table"] = mt
