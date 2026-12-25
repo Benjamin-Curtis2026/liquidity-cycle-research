@@ -1,11 +1,13 @@
 """HTML rendering for the static site."""
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
 import shutil
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 import markdown as md
@@ -67,6 +69,12 @@ def built_stamp() -> str:
     return f"{now:%b} {now.day}, {now:%Y}"
 
 
+@lru_cache
+def asset_version(name: str) -> str:
+    """Changes whenever the file changes, so browsers fetch the new one instead of reusing a saved copy."""
+    return hashlib.md5((Path(__file__).resolve().parents[2] / "web" / name).read_bytes()).hexdigest()[:8]
+
+
 def page(title: str, body: str, root: str, active: str, description: str | None = None,
          path: str = "", scripts: tuple = ("echarts",)) -> str:
     desc = esc(description or config.SITE_DESCRIPTION)
@@ -94,9 +102,9 @@ def page(title: str, body: str, root: str, active: str, description: str | None 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{root}assets/site.css">
+<link rel="stylesheet" href="{root}assets/site.css?v={asset_version('site.css')}">
 {script_tags}
-<script src="{root}assets/site.js" defer></script>
+<script src="{root}assets/site.js?v={asset_version('site.js')}" defer></script>
 </head>
 <body data-root="{root}">
 <a class="sr-only" href="#main">Skip to content</a>

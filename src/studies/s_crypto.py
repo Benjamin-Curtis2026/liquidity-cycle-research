@@ -56,10 +56,11 @@ def halving_cycles(ctx) -> Study:
     else:
         verdict = Verdict("Not supported", "rejected", f"{lately}, but random price histories often look just as regular.")
 
+    touched = prices["BTC-USD"]["Low"][last["Top"]:].min()          # lowest price traded, not just the lowest close
     stats = [Stat("Top to top", f"{_span(years, 1)} years", f"The {count} gaps since 2013: {_join(f'{g:,}' for g in gaps)} days"),
              Stat("Low to top", f"{_span(up.dropna())} weeks", "Every full climb since 2015"),
              Stat("This fall so far" if falling else "Latest fall", pct(last["Fall"], 0),
-                  f"{down.iloc[-1]:.0f} weeks from the top to the lowest close, {fmt.date(last['Low'])}; the last three took {_span(past_falls)}", "down")]
+                  f"{down.iloc[-1]:.0f} weeks to the lowest close, ${last['Low price']:,.0f} on {fmt.date(last['Low'])}. It traded as low as ${touched:,.0f}. The last three falls took {_span(past_falls)} weeks", "down")]
 
     day = "%Y-%m-%d"
     phases = [[f"{close.index[0]:{day}}", f"{t['Top'][0]:{day}}", "expand", ""]]

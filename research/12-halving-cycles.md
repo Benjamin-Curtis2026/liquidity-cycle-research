@@ -16,7 +16,7 @@ Many Bitcoin investors believe in a four-year cycle: about three years up, about
 
 ## Data
 
-Daily closing prices in U.S. dollars. Bitcoin was created in January 2009, but the first exchange prices in this data are from July 18, 2010, so the full history starts there. Prices before September 17, 2014 are from Coin Metrics (community data, CC BY-NC 4.0), and prices after that are from Yahoo Finance. Different sources can put a top or low a few days apart. The November 2022 low, for example, falls on November 9 in one and November 21 in the other.
+Daily closing prices in U.S. dollars, because the earliest data only has closes. Prices during the day go a little further: on December 5, 2026, Bitcoin traded below $41,000 but closed near $43,000. Bitcoin was created in January 2009, but the first exchange prices in this data are from July 18, 2010, so the full history starts there. Prices before September 17, 2014 are from Coin Metrics (community data, CC BY-NC 4.0), and prices after that are from Yahoo Finance. Different sources can put a top or low a few days apart. The November 2022 low, for example, falls on November 9 in one and November 21 in the other.
 
 Halving dates: November 28, 2012; July 9, 2016; May 11, 2020; April 20, 2024.
 
