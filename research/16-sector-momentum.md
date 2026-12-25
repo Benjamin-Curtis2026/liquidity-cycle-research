@@ -9,10 +9,6 @@ Momentum is the tendency of recent winners to keep winning. Moskowitz and Grinbl
 - **Calls.** The top three are expected to beat the market over the next three months and the bottom three to trail it. A call is right if that happens.
 - **Real funds.** The same rule is run on the Select Sector SPDR funds from 2006, ranked on 52-week returns and graded against SPY after 13 weeks.
 
-## Choosing the rule fairly
-
-Seven signals were tested: 12-month momentum, the same skipping the latest month, a blend of five look-backs, 6-month momentum, 1-month momentum, long-term reversal, and low volatility. The choice was made on 1927 to 2005 alone, by how well each signal ranked the sectors. Only then was the winner checked on 2006 onward. The split date is also where the site's sector-fund tests begin.
-
 ## A more complicated model that did no better
 
 I also built two fuller methods for the real sector funds and graded them the same way, on calls made monthly from January 2006 to September 2026.

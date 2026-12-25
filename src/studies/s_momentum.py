@@ -5,7 +5,7 @@ import pandas as pd
 
 from .. import config, data, fmt, momentum, sectors
 from ..web import charts as C
-from ..web.model import H2, Chart, P, Row, Stat, Study, Table, Tbl, Verdict, unavailable
+from ..web.model import H2, Chart, More, P, Row, Stat, Study, Table, Tbl, Verdict, unavailable
 from .common import save
 
 MO_TITLE = "Does sector momentum still work?"
@@ -79,7 +79,7 @@ def sector_momentum(ctx) -> Study:
     if sectors.backtest_result(a) == "Beats random picks":
         sure = "It still beats chance since 2006, so there is no fade to explain."
     else:
-        sure = (f"**What the data supports:** since 2006 there is no longer good evidence that it works. **What it doesn't prove:** that it is dead. "
+        sure = (f"**What the data supports:** the effect has faded since 2006, to a level luck alone could explain. **What it doesn't prove:** that it's gone for good. "
                 f"A drop this size in the hit rate would show up by luck about {max(1, round(dr['p'] * 100))}% of the time, and the drop in the average edge "
                 f"{'is within what chance would explain' if de['p'] > 0.1 else 'is also hard to put down to chance'}. "
                 + (f"The pattern is consistent, though: {worse} of {cells} versions of the rule did worse after 2006." if worse >= 0.75 * cells else
@@ -103,22 +103,23 @@ def sector_momentum(ctx) -> Study:
         H2("Is the fade real?", "fade"), P(sure),
         P("**A more complicated model did no better.** I also built one that added interest rates, credit, oil, and Fed liquidity to momentum. "
           f"From 2006 to 2026 it was right {_p1(MACRO_MODEL['right'] / MACRO_MODEL['calls'])} of the time on {MACRO_MODEL['calls']:,} calls."),
-        Chart(C.variants(heat, "Period")),
-        H2("How I picked the rule", "signals"),
-        P("Testing many ideas and showing only the best one makes luck look like skill. So I tested seven published signals on 1927 to 2005 only, "
-          f"picked the strongest, {momentum.LEAD}, and then checked it once on the years since 2006. All seven are shown here."),
-        Chart(seven),
-        Tbl(Table(["Signal", "Right, 1927–2005", "Edge", "Ranking score", "Right, since 2006", "Edge", "Ranking score"], sig_rows, title="All seven signals",
-                  note="The ranking score decided the pick, because it judges the order of all ten sectors, not just the six called: 0 is no skill, 1 is perfect. "
-                       f"The winner's edge from 1927 to 2005 has a p-value of {fmt.pval(b['p'])}; after seven tries, the bar for standing out is about 0.007.", sortable=False)),
-        H2("The numbers", "numbers"),
-        Tbl(Table(["Period", "Calls", "Right", "Random picks", "Average edge per call", "p-value", "Result"], rows, title="12-month momentum by period",
-                  text_cols=(0, 6), sortable=False,
-                  note="Edge is the return against the market over three months, with the sign flipped for sectors expected to trail. "
-                       "The last row uses the actual sector funds, graded against the S&P 500 after 13 weeks.")),
-        Tbl(Table(["Sector", "Past year", "vs S&P 500", "Momentum says"], now_rows, title="Where sectors stand today",
-                  note=f"Total return over the 52 weeks to {fmt.date(W.index[-1])}. Shown for reference, not as a recommendation.",
-                  text_cols=(0, 3), sortable=False)),
+        More("How I picked the rule",
+             P("Testing many ideas and showing only the best one makes luck look like skill. So I tested seven published signals on 1927 to 2005 only, "
+               f"picked the strongest, {momentum.LEAD}, and only then checked it on the years since 2006. That is also where the site's sector-fund tests begin."),
+             Chart(seven),
+             Tbl(Table(["Signal", "Right, 1927–2005", "Edge", "Ranking score", "Right, since 2006", "Edge", "Ranking score"], sig_rows, title="All seven signals",
+                       note="The ranking score decided the pick, because it judges the order of all ten sectors, not just the six called: 0 is no skill, 1 is perfect. "
+                            f"The winner's edge from 1927 to 2005 has a p-value of {fmt.pval(b['p'])}; after seven tries, the bar for standing out is about 0.007.", sortable=False))),
+        More("Does the answer change with different settings?", Chart(C.variants(heat, "Period"))),
+        More("Results by period",
+             Tbl(Table(["Period", "Calls", "Right", "Random picks", "Average edge per call", "p-value", "Result"], rows, title="12-month momentum by period",
+                       text_cols=(0, 6), sortable=False,
+                       note="Edge is the return against the market over three months, with the sign flipped for sectors expected to trail. "
+                            "The last row uses the actual sector funds, graded against the S&P 500 after 13 weeks."))),
+        More("Where sectors stand today",
+             Tbl(Table(["Sector", "Past year", "vs S&P 500", "Momentum says"], now_rows, title="Sectors ranked by the past year",
+                       note=f"Total return over the 52 weeks to {fmt.date(W.index[-1])}. Shown for reference, not as a recommendation.",
+                       text_cols=(0, 3), sortable=False))),
     ]
     out = pd.DataFrame([{"period": n, **{c: s[c] for c in ("calls", "hit", "rand_lo", "rand_hi", "edge", "p")}} for n, s in
                         r["eras"] + [("1927-2005", b), ("since 2006", a)] + ([("sector funds since 2006", f)] if f else [])])

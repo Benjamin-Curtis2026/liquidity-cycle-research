@@ -134,7 +134,7 @@ def regime_model(ctx) -> Study:
                            "Does holding risk assets only when liquidity or the trend is supportive improve risk-adjusted returns?",
                            "liquidity", "03-liquidity-regime-and-trend.md", "T-bill data was unavailable for this build.")
     curves_opts, stat_rows, sub_rows, cond_rows, sig_rows, results = {}, [], [], [], [], []
-    colors = {"Buy and hold": "muted", f"Trend (close above {config.TREND_MA}W SMA)": "s1",
+    colors = {"Buy and hold": "muted", f"Trend (close above {config.TREND_MA}-week average)": "s1",
               f"Liquidity ({config.LIQUIDITY_WINDOW}W impulse positive)": "s3", "Liquidity and trend": "s2"}
     all_stats = []
     for t in config.REGIME_TEST_ASSETS:

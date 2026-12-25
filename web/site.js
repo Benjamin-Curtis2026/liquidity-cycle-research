@@ -513,7 +513,11 @@
   Figure.prototype.render = function () {
     var spec = this.spec(), P = palette();
     if (this.titleEl && spec.title) this.titleEl.textContent = spec.title;
-    if (this.subEl) { this.subEl.textContent = spec.subtitle || ''; this.subEl.hidden = !spec.subtitle; }
+    if (this.subEl) {
+      var sub = spec.subtitle || '';
+      if (this.subEl.textContent !== sub) this.subEl.textContent = sub;   // leave a definition link in place
+      this.subEl.hidden = !sub;
+    }
     if (spec.height) this.el.style.height = spec.height + 'px';
     if (this.inst) this.inst.dispose();
     this.inst = echarts.init(this.el, null, { renderer: 'canvas' });
@@ -758,8 +762,8 @@
         chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, w.t.length - 260), to: w.t.length + 2 });
         var s = d.stats;
         side.innerHTML = stat('Last weekly close', fmt('price', s.last), fmtDate(s.last_date)) +
-          stat('vs 50-week SMA', fmt('pctS', s.vs50), s.vs50 >= 0 ? 'Above' : 'Below', s.vs50 >= 0 ? 'up' : 'down') +
-          stat('vs 200-week SMA', fmt('pctS', s.vs200), s.vs200 >= 0 ? 'Above' : 'Below', s.vs200 >= 0 ? 'up' : 'down') +
+          stat('vs 50-week average', fmt('pctS', s.vs50), s.vs50 >= 0 ? 'Above' : 'Below', s.vs50 >= 0 ? 'up' : 'down') +
+          stat('vs 200-week average', fmt('pctS', s.vs200), s.vs200 >= 0 ? 'Above' : 'Below', s.vs200 >= 0 ? 'up' : 'down') +
           stat('From all-time high', fmt('pctS', s.from_high), fmt('price', s.high));
         evBody.innerHTML = d.events.slice().reverse().slice(0, 8).map(function (e) {
           var c = function (v) { return '<td data-v="' + (v === null ? '' : v) + '" class="num">' + fmt('pctS', v) + '</td>'; };
@@ -909,6 +913,53 @@
   // ---------------------------------------------------------------------------
   // Boot
   // ---------------------------------------------------------------------------
+  // ---- Definitions: a term opens a small card with what it means and why it matters here
+  function initTerms() {
+    var src = document.getElementById('terms'), defs = src ? JSON.parse(src.textContent) : null, pop = null, from = null;
+    if (!defs) return;
+    function close(back) {
+      if (!pop) return;
+      pop.remove(); pop = null;
+      from.setAttribute('aria-expanded', 'false');
+      if (back) from.focus();
+      from = null;
+    }
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+    function open(a) {
+      var d = defs[a.getAttribute('data-term')];
+      close(false);
+      from = a;
+      pop = el('div', 'def');
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', d[0]);
+      pop.tabIndex = -1;
+      var x = el('button', 'def-x', '\u00d7');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Close');
+      x.addEventListener('click', function () { close(true); });
+      var all = el('a', 'def-all', 'All terms');
+      all.href = a.href.split('#')[0];
+      [x, el('p', 'def-t', d[0]), el('p', '', d[1]), el('p', 'def-h', 'Why it matters here'), el('p', '', d[2]), all].forEach(function (n) { pop.appendChild(n); });
+      document.body.appendChild(pop);
+      var r = a.getClientRects()[0], w = document.documentElement.clientWidth, gap = 8;
+      var left = Math.max(16, Math.min(r.left, w - pop.offsetWidth - 16));
+      var below = r.bottom + gap, above = r.top - gap - pop.offsetHeight;
+      pop.style.left = (left + window.scrollX) + 'px';
+      pop.style.top = ((below + pop.offsetHeight > window.innerHeight && above > 60 ? above : below) + window.scrollY) + 'px';
+      a.setAttribute('aria-expanded', 'true');
+      pop.focus({ preventScroll: true });
+    }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('a.term') : null;
+      if (a && defs[a.getAttribute('data-term')] && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+        e.preventDefault();
+        if (a === from) close(false); else open(a);
+      } else if (pop && !pop.contains(e.target)) close(false);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop) close(true); });
+    window.addEventListener('resize', function () { close(false); });
+  }
+
   function boot() {
     var btn = document.querySelector('.theme-toggle');
     if (btn) btn.addEventListener('click', function () { setTheme(currentTheme() === 'dark' ? 'light' : 'dark'); });
@@ -916,6 +967,7 @@
     initFilters();
     initTables();
     initCollapsible();
+    initTerms();
     renderVisible();
     initAssetExplorer();
     initDca();

@@ -193,7 +193,7 @@ def level_map(daily: pd.DataFrame, weekly: pd.DataFrame,
     for n in config.MA_WINDOWS:
         col = f"SMA{n}"
         if col in weekly and pd.notna(weekly[col].iloc[-1]):
-            levels.append((f"{n}W SMA", float(weekly[col].iloc[-1])))
+            levels.append((f"{n}-week average", float(weekly[col].iloc[-1])))
     fib = fib_retracements(weekly)
     for r, v in fib.get("levels", {}).items():
         levels.append((f"Fib {r:.3f}", float(v)))

@@ -166,6 +166,7 @@ def main() -> None:
 
     # Forecasts (locks and grades them on scheduled and manual builds)
     (OUT / "housing.html").write_text(build_housing(ctx), encoding="utf-8")
+    (OUT / "glossary.html").write_text(render.glossary_page(), encoding="utf-8")
     (OUT / "forecasts.html").write_text(render.redirect_page("housing.html"), encoding="utf-8")
 
     # Tools data

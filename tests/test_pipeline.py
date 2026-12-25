@@ -504,3 +504,37 @@ def test_full_build(tmp_path, monkeypatch):
 
 if __name__ == "__main__":
     pytest.main([__file__, "-q"])
+
+
+# ---------------------------------------------------------------------------
+# Glossary and definition pop-ups
+# ---------------------------------------------------------------------------
+def test_terms_are_marked_once_and_never_inside_links_or_headings():
+    from src.web import glossary
+    body = ('<h2>Net liquidity</h2><a href="x">net liquidity</a><button>Sharpe ratio</button>'
+            '<p>First net liquidity, then net liquidity again.</p><p>The Sharpe ratio and <a href="y">its drawdown</a>.</p>'
+            '<details><summary>References</summary><div><ul><li>Time series momentum. Journal.</li></ul></div></details>')
+    out, used = glossary.annotate(body, "any", "../")
+    assert used and set(used) == {"net-liquidity", "sharpe-ratio"}
+    assert out.count("data-term") == 2
+    assert "First <a class=\"term\" href=\"../glossary.html#net-liquidity\"" in out
+    assert "<h2>Net liquidity</h2>" in out and "<button>Sharpe ratio</button>" in out and '<a href="y">its drawdown</a>' in out
+
+
+def test_a_paragraph_is_never_crowded_with_terms():
+    from src.web import glossary
+    out, _ = glossary.annotate("<p>drawdown volatility VIX halving capex hyperscaler</p>", "any")
+    assert out.count("data-term") <= glossary.PER_BLOCK + 1
+
+
+def test_glossary_page_lists_every_term_once():
+    from src.web import glossary, render
+    page = render.glossary_page()
+    assert len(glossary.TERMS) == len(glossary.BY_KEY) == 36
+    for t in glossary.TERMS:
+        assert page.count(f'id="{t.key}"') == 1
+        assert t.what.endswith(".") and t.why.endswith(".")
+    assert 'href="glossary.html">Glossary</a>' in page          # footer link
+    assert "data-term" not in page
+    for t in ("Percentile", "Hit rate", "Money-weighted return", "Statistically significant"):
+        assert f"<dt>{t}</dt>" not in page

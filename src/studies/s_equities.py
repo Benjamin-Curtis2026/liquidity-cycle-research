@@ -62,9 +62,9 @@ def ai_infrastructure(ctx) -> Study:
         stats.append(Stat("Highest beta to the Nasdaq-100", hb["Theme"], f"{hb[bcol]:.2f}, three years of weekly returns"))
     blocks = [Chart(chart), Row(Chart(bars), Tbl(Table(["Theme", "26W"], [[r["Theme"], Table.pct(r["26W"], color=True)] for _, r in ranked.iterrows()],
                                                        title="Ranking", sortable=False))),
-              Tbl(Table(["Theme", "4W", "13W", "26W", "52W", "YTD", "vs QQQ 26W", "From 52W high", "vs 50W SMA", "vs 200W SMA", "Beta", "Liquidity r"],
+              Tbl(Table(["Theme", "4W", "13W", "26W", "52W", "YTD", "vs QQQ 26W", "From 52W high", "vs 50-week avg", "vs 200-week avg", "Beta", "Liquidity r"],
                         rows, title="Basket statistics", note="Liquidity r is the same-period correlation of four-week returns with four-week net-liquidity changes.")),
-              Tbl(Table(["Ticker", "Basket", "13W", "52W", "From 52W high", "vs 50W SMA", "vs 200W SMA", "History (yrs)"],
+              Tbl(Table(["Ticker", "Basket", "13W", "52W", "From 52W high", "vs 50-week avg", "vs 200-week avg", "History (yrs)"],
                         member_rows, title="Constituents", text_cols=(0, 1)))]
     ctx["home"]["tabs"]["themes"] = {
         "spec": chart,
@@ -81,7 +81,7 @@ def ai_infrastructure(ctx) -> Study:
 # 10. Hyperscaler capex
 # ---------------------------------------------------------------------------
 CX_TITLE = "Hyperscaler capital spending and the AI trade"
-CX_Q = "How fast are Microsoft, Alphabet, Amazon, Meta, and Oracle growing capital spending, how much of their cash flow does it absorb, and does it line up with the AI baskets?"
+CX_Q = "How fast are five hyperscalers (Microsoft, Alphabet, Amazon, Meta, and Oracle) growing capital spending, how much of their cash flow does it absorb, and does it line up with the AI baskets?"
 CO_COLORS = {"Microsoft": "s1", "Alphabet": "s3", "Amazon": "s2", "Meta": "s7", "Oracle": "s4"}
 
 

@@ -25,7 +25,7 @@ def structure_chart(name: str, w_full: pd.DataFrame, ev_by_ma: dict, supports: p
     for n in config.MA_WINDOWS:
         col = f"SMA{n}"
         if col in w and w[col].notna().any():
-            series.append(C.line(f"{n}W SMA", w[col], MA_COLORS[col], width=1.6))
+            series.append(C.line(f"{n}-week average", w[col], MA_COLORS[col], width=1.6))
     for col, idxs in ev_by_ma.items():
         if idxs:
             pts = w[col].iloc[idxs]
@@ -91,7 +91,7 @@ def ma_retracements(ctx) -> Study:
     any_bonf = bool((robust["p (26W)"] < bonf).any()) if len(robust) else False
     any_nom = bool((robust["p (26W)"] < 0.05).any()) if len(robust) else False
     best = robust.sort_values("p (26W)").iloc[0] if len(robust) else None
-    best_txt = (f"{short(best['Asset'])} at the {best['Average']} SMA: {pct(best['Avg 26W'])} vs {pct(best['Baseline 26W'])} "
+    best_txt = (f"{short(best['Asset'])} at the {best['Average'][:-1]}-week average: {pct(best['Avg 26W'])} vs {pct(best['Baseline 26W'])} "
                 f"baseline over 26 weeks (p = {fmt.pval(best['p (26W)'])})" if best is not None else "")
     if any_bonf and beat > len(valid) / 2:
         verdict = Verdict("Supported", "supported", f"{beat} of {len(valid)} asset-average pairs beat their baseline, and at least one survives a multiple-testing correction. Best: {best_txt}.")
@@ -122,14 +122,15 @@ def ma_retracements(ctx) -> Study:
                             text_cols=(0, 1, 2))))
     stats = [Stat("Pairs beating baseline", f"{beat} of {len(valid)}", "Average 26-week return after a retest")]
     if best is not None:
-        stats.append(Stat("Strongest pair", f"{short(best['Asset'])} {best['Average']}", f"{pct(best['Avg 26W'])} vs {pct(best['Baseline 26W'])}; p = {fmt.pval(best['p (26W)'])}"))
-    stats.append(Stat("Testing an average now", str(len(testing_now)), "; ".join(testing_now[:3]) or "None this week"))
+        stats.append(Stat("Strongest pair", f"{short(best['Asset'])}, {best['Average'][:-1]}-week average", f"{pct(best['Avg 26W'])} vs {pct(best['Baseline 26W'])}; p = {fmt.pval(best['p (26W)'])}"))
+    testing_text = [x.replace("W SMA", "-week average") for x in testing_now]
+    stats.append(Stat("Testing an average now", str(len(testing_now)), "; ".join(testing_text[:3]) or "None this week"))
 
     btc_name = asset_name("BTC-USD")
     home_opts = {k: v for k, v in struct_opts.items() if k in [asset_name(t) for t in ("BTC-USD", "ETH-USD", "SPY", "QQQ")]}
     ctx["home"]["tabs"]["trend"] = {
         "spec": C.variants(home_opts or struct_opts, "Asset", default=btc_name),
-        "cards": [{"title": "Testing an average this week", "text": "; ".join(testing_now) + "." if testing_now else "No tracked asset is testing its 50, 100, or 200-week average."},
+        "cards": [{"title": "Testing an average this week", "text": "; ".join(testing_text) + "." if testing_now else "No tracked asset is testing its 50, 100, or 200-week average."},
                   {"title": "Do retests pay?", "text": verdict.headline}]}
     ctx["snap"]["testing_now"] = testing_now
     ctx["snap"]["above50"] = above50_now

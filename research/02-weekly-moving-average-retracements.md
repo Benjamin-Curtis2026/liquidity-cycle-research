@@ -26,7 +26,7 @@ For each event the study records the forward return from the event week's close 
 
 The level map for each asset collects the price levels that discretionary traders tend to watch, so that confluence can be measured rather than eyeballed:
 
-- **Moving averages:** 50, 100, and 200-week SMA.
+- **Moving averages:** 50, 100, and 200-week simple averages of the closing price.
 - **Fibonacci retracements** (38.2%, 50%, 61.8%, 78.6%) of the latest major advance, defined as the highest weekly high of the last two years and the lowest low in the two years before it.
 - **Swing pivots:** confirmed weekly swing highs and lows (the extreme of a nine-week window) from the last three years.
 - **Volume profile:** the price with the most traded volume over the last two years (point of control) and other high-volume nodes, estimated from daily volume at each day's typical price.

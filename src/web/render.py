@@ -12,6 +12,7 @@ import markdown as md
 import pandas as pd
 
 from .. import config, fmt
+from . import glossary
 from .model import TOPICS, Stat, Study, Table
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +75,7 @@ def page(title: str, body: str, root: str, active: str, description: str | None 
     links = "".join(f'<a href="{root}{href}"{cur if key == active else ""}>{label}</a>'
                     for label, href, key in NAV)
     vendor = {"echarts": "vendor/echarts.min.js", "lwc": "vendor/lightweight-charts.js"}
+    body, terms = glossary.annotate(body, Path(path).stem, root)
     script_tags = "".join(f'<script src="{root}assets/{vendor[s]}" defer></script>' for s in scripts)
     return f"""<!doctype html>
 <html lang="en">
@@ -109,13 +111,14 @@ def page(title: str, body: str, root: str, active: str, description: str | None 
 <main id="main" class="wrap">
 {body}
 </main>
+{glossary.payload(terms)}
 <footer class="foot"><div class="wrap">
 <div>
 <p>Built {built_stamp()} by {esc(config.AUTHOR)}. Data from FRED, Yahoo Finance, Kalshi, Polymarket, Alternative.me, SEC EDGAR, and the Kenneth R. French Data Library.</p>
 <p>For research and education only; not investment advice.</p>
 </div>
 <div>
-<p><a href="https://github.com/{config.REPO}">Source code and methodology</a></p>
+<p><a href="{root}glossary.html">Glossary</a> &middot; <a href="https://github.com/{config.REPO}">Source code and methodology</a></p>
 <p>Charts by <a href="https://echarts.apache.org">Apache ECharts</a> and <a href="https://www.tradingview.com/">TradingView</a> Lightweight Charts</p>
 </div>
 </div></footer>
@@ -314,8 +317,11 @@ def figure_html(f: dict) -> str:
     words = {"up": "Up from last week", "down": "Down from last week", "flat": "Same as last week"}
     arrow = f'<span class="wk wk-{f["tone"]}" title="{words[f["dir"]]}">{icon(f["dir"], 15)}</span>' if f["dir"] else ""
     note = f'<div class="metric-note">{arrow}<span>{esc(f["note"])}</span></div>' if f["note"] else ""
-    return (f'<a class="metric" href="{f["href"]}"><div class="metric-label">{esc(f["label"])}</div>'
-            f'<div class="metric-value">{esc(f["value"])}</div>{note}</a>')
+    label = esc(f["label"])
+    if f["label"] == glossary.BY_KEY["net-liquidity"].name:
+        label = glossary.link("net-liquidity", label)
+    return (f'<div class="metric linked"><a class="cover" href="{f["href"]}" aria-label="{esc(f["label"])}: {esc(f["value"])}"></a>'
+            f'<div class="metric-label">{label}</div><div class="metric-value">{esc(f["value"])}</div>{note}</div>')
 
 
 def feature_card(s: Study) -> str:
@@ -525,6 +531,11 @@ def housing_page(h: dict, research_dir: Path) -> str:
 
 def tier_pill(tier: str) -> str:
     return f'<span class="tier {TIER_CLASS.get(tier, "nt")}">{esc(tier)}</span>'
+
+
+def glossary_page() -> str:
+    return page("Glossary", glossary.page_html(), "", "", path="glossary.html", scripts=(),
+                description="Plain-English definitions of the finance and statistics terms used on this site.")
 
 
 def redirect_page(to: str) -> str:

@@ -16,7 +16,7 @@ Each basket is equal-weighted and rebalanced weekly. A stock enters when its pri
 
 - Returns over 4, 13, 26, and 52 weeks and year to date.
 - 26-week return relative to QQQ.
-- Distance from the 52-week high and from the 50 and 200-week SMAs.
+- Distance from the 52-week high and from the 50 and 200-week averages.
 - Three-year weekly beta to QQQ.
 - Correlation of non-overlapping four-week basket returns with four-week changes in net liquidity.
 

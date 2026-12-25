@@ -27,7 +27,7 @@ def build_signals(close_w: pd.Series, expanding: pd.Series, trend_ma: int = conf
     ones = pd.Series(1.0, index=close_w.index)
     return {
         "Buy and hold": ones,
-        f"Trend (close above {trend_ma}W SMA)": trend,
+        f"Trend (close above {trend_ma}-week average)": trend,
         f"Liquidity ({config.LIQUIDITY_WINDOW}W impulse positive)": liq,
         "Liquidity and trend": both,
     }

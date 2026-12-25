@@ -48,7 +48,7 @@ FRED, Yahoo Finance, Kalshi, Polymarket, Alternative.me, SEC EDGAR, French Data 
 1. `src/data.py` downloads FRED series through the official API and adjusted daily prices, caching each so a failed download falls back to the last good copy.
 2. Analysis modules compute liquidity (`liquidity.py`, `globalliq.py`), trend structure and retests (`technicals.py`), backtests and portfolios (`backtest.py`, `portfolio.py`), rate expectations and macro models (`expectations.py`, `fed.py`), sentiment (`sentiment.py`), sector momentum (`momentum.py`), cycles, factors, seasonality, and capital spending.
 3. Each builder in `src/studies/` turns results into a verdict, headline statistics, chart specifications, and tables. If one study's data source fails, that study shows as unavailable and the rest of the site still publishes.
-4. `src/web/` renders the pages. Charts are JSON specs drawn in the browser by Apache ECharts (`web/site.js`), with hover values, time ranges, rebasing, and CSV export.
+4. `src/web/` renders the pages; `src/web/glossary.py` holds the plain-English definitions behind the pop-ups. Charts are JSON specs drawn in the browser by Apache ECharts (`web/site.js`), with hover values, time ranges, rebasing, and CSV export.
 5. `.github/workflows/weekly-update.yml` runs the tests and the build every Monday and on every push, saves a weekly snapshot to `history/weekly.csv` (which powers "What changed this week" and keeps the schedule active), and publishes to GitHub Pages.
 
 ## Repository layout

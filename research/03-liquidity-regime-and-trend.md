@@ -5,7 +5,7 @@ All rules are evaluated at the Friday weekly close and applied to the following 
 | Rule | Invested when | Otherwise |
 |:---|:---|:---|
 | Buy and hold | Always | |
-| Trend | Weekly close above its 50-week SMA | 3-month T-bills |
+| Trend | Weekly close above its 50-week average | 3-month T-bills |
 | Liquidity | 13-week change in net liquidity is positive | 3-month T-bills |
 | Liquidity and trend | Both conditions hold | 3-month T-bills |
 
